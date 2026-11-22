@@ -38,7 +38,7 @@
     </div>
 @else
     {{-- ============ LOGIN NORMAL ============ --}}
-    <form class="card card-md" method="POST" action="{{ route('login') }}" autocomplete="off">
+    <form class="card card-md lms-auth-card" method="POST" action="{{ route('login') }}" autocomplete="off">
         @csrf
         <div class="card-body">
             <h2 class="h2 text-center mb-4">Masuk ke akun Anda</h2>

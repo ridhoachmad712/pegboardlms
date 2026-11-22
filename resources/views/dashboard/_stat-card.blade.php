@@ -1,22 +1,31 @@
-@php($href = $url ?? null)
-@if ($href)
-    <a href="{{ $href }}" class="card card-sm h-100 card-lift text-reset">
-@else
-    <div class="card card-sm h-100">
-@endif
-    <div class="card-body">
-        <div class="row align-items-center">
-            <div class="col-auto">
-                <span class="bg-{{ $color }} text-white avatar"><i class="ti {{ $icon }} fs-2"></i></span>
-            </div>
-            <div class="col">
-                <div class="h2 fw-bold m-0 lh-1">{{ $value }}</div>
-                <div class="text-secondary">{{ $label }}</div>
-            </div>
+@php($sub = $sub ?? null)
+@if ($url)
+    <a href="{{ $url }}" class="v3-kpi">
+        <div class="v3-kpi__top">
+            <span class="text-truncate">{{ $label }}</span>
+            <i class="ti ti-arrow-right flex-shrink-0"></i>
         </div>
-    </div>
-@if ($href)
+        <div class="v3-kpi__mid">
+            <span class="v3-kpi__val">{{ $value }}</span>
+            @if (! empty($delta))
+                <span class="small fw-semibold text-{{ $color }}">{{ $delta }}</span>
+            @endif
+        </div>
+        @if ($sub)
+            <div class="v3-kpi__sub text-truncate">{{ $sub }}</div>
+        @endif
     </a>
 @else
+    <div class="v3-kpi">
+        <div class="v3-kpi__top">
+            <span class="text-truncate">{{ $label }}</span>
+            <i class="ti {{ $icon }} text-{{ $color }} flex-shrink-0" style="opacity:1;"></i>
+        </div>
+        <div class="v3-kpi__mid">
+            <span class="v3-kpi__val">{{ $value }}</span>
+        </div>
+        @if ($sub)
+            <div class="v3-kpi__sub text-truncate">{{ $sub }}</div>
+        @endif
     </div>
 @endif

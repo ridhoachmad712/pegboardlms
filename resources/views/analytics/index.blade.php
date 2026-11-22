@@ -55,7 +55,26 @@
             @if ($risk->isEmpty())
                 <div class="card-body"><x-empty-state icon="ti-mood-happy" title="Tidak ada mahasiswa berisiko" description="Semua mahasiswa di atas ambang nilai & kehadiran." /></div>
             @else
-                <div class="table-responsive">
+                <div class="list-group list-group-flush d-md-none">
+                    @foreach ($risk as $r)
+                        <div class="list-group-item py-3">
+                            <div class="d-flex align-items-start justify-content-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="fw-bold">{{ $r['student']->name }}</div>
+                                    <div class="small text-secondary">{{ $r['student']->nim_nip }}</div>
+                                </div>
+                                <span class="badge bg-red-lt rounded-pill">{{ $r['letter'] }}</span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-2 small">
+                                <span class="{{ $r['final'] < 60 ? 'text-red fw-bold' : 'text-secondary' }}">Nilai: {{ $r['final'] }}</span>
+                                <span class="text-secondary">·</span>
+                                <span class="{{ ! is_null($r['attendance']) && $r['attendance'] < 75 ? 'text-red fw-bold' : 'text-secondary' }}">Hadir: {{ is_null($r['attendance']) ? '—' : $r['attendance'].'%' }}</span>
+                            </div>
+                            <div class="mt-2">@foreach ($r['reasons'] as $reason)<span class="badge bg-red-lt rounded-pill me-1">{{ $reason }}</span>@endforeach</div>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="table-responsive d-none d-md-block">
                     <table class="table table-vcenter card-table">
                         <thead><tr><th>Mahasiswa</th><th class="text-center">Nilai Akhir</th><th class="text-center">Huruf</th><th class="text-center">Kehadiran</th><th>Alasan</th></tr></thead>
                         <tbody>
@@ -65,7 +84,7 @@
                                     <td class="text-center {{ $r['final'] < 60 ? 'text-red fw-bold' : '' }}">{{ $r['final'] }}</td>
                                     <td class="text-center">{{ $r['letter'] }}</td>
                                     <td class="text-center {{ ! is_null($r['attendance']) && $r['attendance'] < 75 ? 'text-red fw-bold' : '' }}">{{ is_null($r['attendance']) ? '—' : $r['attendance'].'%' }}</td>
-                                    <td>@foreach ($r['reasons'] as $reason)<span class="badge bg-red-lt me-1">{{ $reason }}</span>@endforeach</td>
+                                    <td>@foreach ($r['reasons'] as $reason)<span class="badge bg-red-lt rounded-pill me-1">{{ $reason }}</span>@endforeach</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -82,7 +101,7 @@
 <script>
     const dist = @json($distribution);
     const att = @json($attendanceTrend);
-    const primary = '#206bc4';
+    const primary = getComputedStyle(document.documentElement).getPropertyValue('--tblr-primary').trim() || '#206bc4';
 
     function clearSkeleton(id) {
         var s = document.querySelector('[data-skeleton-for="' + id + '"]');

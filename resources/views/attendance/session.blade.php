@@ -75,7 +75,9 @@
             <div class="card-header"><h3 class="card-title">QR Absensi</h3></div>
             <div class="card-body text-center">
                 @if ($token && $qr)
-                    <img src="{{ $qr }}" alt="QR Absensi" class="img-fluid" style="max-width:280px">
+                    <div class="lms-qr-frame">
+                        <img src="{{ $qr }}" alt="QR Absensi" class="img-fluid d-block" style="max-width:250px">
+                    </div>
                     <div class="mt-3">
                         <span class="badge bg-green-lt">Aktif</span>
                         <div class="text-secondary small mt-1">Berlaku sampai {{ $token->expires_at->translatedFormat('H:i') }}

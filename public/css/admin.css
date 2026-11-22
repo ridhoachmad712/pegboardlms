@@ -1,19 +1,19 @@
-/* Scoped admin workspace. Student and lecturer screens keep their own layout. */
-.admin-ui{background:var(--tblr-bg-surface-secondary,#f6f8fb)}
+/* Scoped admin workspace. Harmonized with Modern Minimalis Akademik tokens. */
+.admin-ui{background:var(--lms-bg,#f6f7f9)}
 .admin-ui .page{min-height:100dvh}
 .admin-ui .page-wrapper{min-height:0;flex:1 1 auto}
-.admin-ui .page-header{margin:0;padding-top:1.5rem}
-.admin-ui .page-title{font-size:1.6rem;line-height:1.25}
-.admin-ui .page-pretitle{font-size:.7rem;margin-bottom:.35rem}
-.admin-ui .page-body{margin-top:1rem;margin-bottom:1.5rem}
+.admin-ui .page-header{margin:0;padding-top:1.35rem}
+.admin-ui .page-title{font-size:1.55rem;font-weight:800;line-height:1.22;letter-spacing:-0.02em}
+.admin-ui .page-pretitle{font-size:.7rem;font-weight:700;letter-spacing:.05em;margin-bottom:.3rem}
+.admin-ui .page-body{margin-top:1rem;margin-bottom:1.75rem}
 .admin-ui .footer{padding:1rem 0}
 .admin-ui .container-xl{max-width:1180px}
-.admin-ui .card{border-radius:1rem!important;box-shadow:0 2px 5px rgba(24,36,51,.035)}
-.admin-ui .card-header{min-height:0;padding:1.1rem 1.25rem;gap:.75rem;flex-wrap:wrap}
+.admin-ui .card{background:var(--lms-surface,#fff);border:1px solid var(--lms-border,rgba(15,23,42,.08));border-radius:var(--lms-radius,1rem)!important;box-shadow:var(--lms-shadow-sm,0 2px 8px rgba(15,23,42,.045))}
+.admin-ui .card-header{min-height:0;padding:1rem 1.25rem;gap:.75rem;flex-wrap:wrap;border-bottom:1px solid var(--lms-border,rgba(15,23,42,.08))}
 .admin-ui .card-header>div:first-child:not(.card-actions){flex:1 1 10rem}
-.admin-ui .card-title{font-size:1rem;font-weight:650;line-height:1.4}
+.admin-ui .card-title{font-size:1rem;font-weight:700;line-height:1.4}
 .admin-ui .card-body,.admin-ui .card-footer{padding:1.25rem}
-.admin-ui .card-footer{flex-wrap:wrap;gap:.75rem}
+.admin-ui .card-footer{flex-wrap:wrap;gap:.75rem;border-top:1px solid var(--lms-border,rgba(15,23,42,.08))}
 .admin-ui .card-body,.admin-ui .list-group-item,.admin-ui .alert,.admin-ui .form-hint{overflow-wrap:anywhere}
 .admin-ui .card-footer nav{max-width:100%;width:100%}
 .admin-ui .d-flex>div,.admin-ui .d-flex>span{min-width:0}
@@ -33,7 +33,7 @@
 .admin-pagination{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%}
 .admin-pagination .btn{font-size:.8rem;padding:.5rem .75rem}
 [data-bs-theme="dark"] .admin-ui .admin-nav-link.active,[data-bs-theme="dark"] .admin-ui .admin-menu-link.active,[data-bs-theme="dark"] .admin-ui .admin-status-tabs .nav-link.active{color:color-mix(in srgb,var(--tblr-primary),white 55%)}
-.admin-header{background:var(--tblr-bg-surface);border-bottom:1px solid var(--tblr-border-color)}
+.admin-header{position:sticky;top:0;z-index:1020;background:color-mix(in srgb,var(--lms-surface,#fff) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--lms-border,rgba(15,23,42,.08))}
 .admin-header-inner{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-top:1rem;padding-bottom:1rem}
 .admin-brand{display:flex;align-items:center;gap:.7rem;min-width:0;font-size:1rem;font-weight:700;color:var(--tblr-body-color);text-decoration:none}
 .admin-brand>span:last-child{min-width:0;overflow-wrap:anywhere}
@@ -104,7 +104,7 @@
     .admin-header-actions .btn{font-size:.75rem;padding:.5rem .65rem}
     .admin-header-actions .btn-icon{padding:.5rem}
     .admin-desktop-nav{display:none}
-    .admin-bottom-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:1030;padding:.4rem .5rem calc(.4rem + env(safe-area-inset-bottom));background:var(--tblr-bg-surface);border-top:1px solid var(--tblr-border-color)}
+    .admin-bottom-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:1030;padding:.4rem .5rem calc(.4rem + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--lms-surface,#fff) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--lms-border,rgba(15,23,42,.08));box-shadow:0 -4px 20px rgba(15,23,42,.06)}
     .admin-bottom-nav .admin-nav-link{display:flex;flex-direction:column;gap:.15rem;padding:.4rem .1rem;font-size:.68rem;min-height:3.1rem}
     .admin-bottom-nav i{font-size:1.35rem}
     .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-bottom:1rem}

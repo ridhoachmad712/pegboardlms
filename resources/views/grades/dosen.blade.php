@@ -36,10 +36,12 @@
 
 {{-- Rekap (lebar penuh) --}}
 <div class="card">
-    <div class="card-header">
-        <h3 class="card-title">Rekap Nilai</h3>
-        <div class="ms-auto text-secondary small">
-            Rata-rata <strong>{{ $summary['avg'] }}</strong> · Tertinggi <strong>{{ $summary['max'] }}</strong> · Terendah <strong>{{ $summary['min'] }}</strong>
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h3 class="card-title mb-0">Rekap Nilai</h3>
+        <div class="ms-md-auto d-flex flex-wrap gap-1">
+            <span class="badge bg-blue-lt rounded-pill">Rata-rata {{ $summary['avg'] }}</span>
+            <span class="badge bg-green-lt rounded-pill">Tertinggi {{ $summary['max'] }}</span>
+            <span class="badge bg-secondary-lt rounded-pill">Terendah {{ $summary['min'] }}</span>
         </div>
     </div>
     @if ($components->isEmpty())
@@ -60,7 +62,7 @@
                 @endif
             </div>
             <div class="table-responsive">
-                <table id="tbl-rekap" class="table table-vcenter card-table table-sortable">
+                <table id="tbl-rekap" class="table table-vcenter card-table table-sortable lms-matrix-table">
                     <thead>
                         <tr>
                             <th>Mahasiswa</th>

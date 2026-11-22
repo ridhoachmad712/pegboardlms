@@ -24,12 +24,25 @@
         </x-empty-state>
     </div></div>
 @elseif ($isDosen)
+    {{-- Pintasan buka sesi absensi cepat (nyaman di HP tanpa geser tabel lebar) --}}
+    <div class="d-md-none mb-3">
+        <div class="small text-secondary mb-2">Buka sesi absensi per pertemuan:</div>
+        <div class="lms-meeting-chips">
+            @foreach ($grid['meetings'] as $m)
+                <a href="{{ route('attendance.session', $m) }}" class="btn btn-sm btn-outline-primary rounded-pill">
+                    <i class="ti ti-qrcode me-1"></i>P{{ $m->number }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+
     <div class="card">
-        <div class="card-header"><h3 class="card-title">Mahasiswa × Pertemuan</h3>
-            <div class="ms-auto small text-secondary">H=Hadir · I=Izin · S=Sakit · A=Alpa · {{ $grid['sessions'] }} sesi · klik <strong>P1/P2</strong> untuk buka sesi</div>
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+            <h3 class="card-title mb-0">Mahasiswa × Pertemuan</h3>
+            <div class="ms-md-auto small text-secondary">H=Hadir · I=Izin · S=Sakit · A=Alpa · {{ $grid['sessions'] }} sesi · klik <strong>P1/P2</strong> untuk buka sesi</div>
         </div>
         <div class="table-responsive">
-            <table class="table table-vcenter table-bordered card-table">
+            <table class="table table-vcenter table-bordered card-table lms-matrix-table">
                 <thead>
                     <tr>
                         <th>Mahasiswa</th>

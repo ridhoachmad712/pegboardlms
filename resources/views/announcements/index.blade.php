@@ -11,6 +11,10 @@
 @section('content')
 @include('courses._hero')
 
+@if (auth()->user()->isDosen())
+    <button class="btn btn-primary w-100 mb-3 d-md-none" data-bs-toggle="modal" data-bs-target="#modal-announce"><i class="ti ti-plus me-1"></i>Buat Pengumuman</button>
+@endif
+
 <div class="row justify-content-center">
     <div class="col-lg-8">
         @forelse ($announcements as $a)

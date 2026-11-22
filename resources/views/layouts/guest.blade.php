@@ -4,59 +4,90 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="{{ $themeColor }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>(function(){try{var t=localStorage.getItem('lms-theme');if(t){document.documentElement.setAttribute('data-bs-theme',t);}}catch(e){}})();</script>
     @if (config('demo.enabled'))<meta name="robots" content="noindex,nofollow">@endif
     <link rel="icon" href="{{ $faviconUrl }}">
-    <title>{{ $appName }}</title>
+    <title>@hasSection('title')@yield('title') — @endif{{ $appName }}</title>
     <link rel="stylesheet" href="{{ asset('tabler/css/tabler.min.css') }}">
     <link rel="stylesheet" href="{{ asset('tabler/css/tabler-icons.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/lms.css') }}?v={{ filemtime(public_path('css/lms.css')) }}">
     <style>
-        .page.page-center{min-height:100svh;height:auto;justify-content:flex-start;}
-        .page-center>.container-tight{flex-shrink:0;margin-top:auto;margin-bottom:auto;}
-        .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:1rem;}
-        .auth-tabs a{display:flex;align-items:center;justify-content:center;min-height:2.75rem;padding:.6rem;border:1px solid var(--tblr-border-color);border-radius:.75rem;color:var(--tblr-secondary-color);background:var(--tblr-bg-surface);text-decoration:none;font-weight:600;}
-        .auth-tabs a[aria-current="page"]{color:var(--tblr-primary);background:rgba(var(--tblr-primary-rgb),.08);border-color:rgba(var(--tblr-primary-rgb),.35);}
-        .auth-tabs a:hover{color:var(--tblr-primary);background:rgba(var(--tblr-primary-rgb),.08);}
-        .activation-code-input{font-family:monospace;text-transform:uppercase;letter-spacing:.08em;}
-        .activation-code-input::placeholder{font-family:var(--tblr-font-sans-serif);font-size:.875rem;text-transform:none;letter-spacing:normal;}
-        .navbar-brand span{white-space:normal;}
-        .card,.card-body,.navbar-brand{min-width:0;max-width:100%;overflow-wrap:anywhere;}
-        :where(a,button,input):focus-visible{outline:3px solid rgba(var(--tblr-primary-rgb),.4);outline-offset:2px;}
-        @media(max-width:575.98px){
-            .card-md>.card-body{padding:1.25rem;}
-            .form-control,.btn{min-height:2.75rem;}
-            .form-control{font-size:1rem;}
-            .container-tight{padding-left:1rem;padding-right:1rem;}
-        }
-        *{corner-shape:round !important;}
-        @supports (corner-shape: squircle) {
-            .card{border-radius:var(--tblr-card-border-radius) !important;}
-            .card-header:first-child{border-radius:var(--tblr-card-inner-border-radius) var(--tblr-card-inner-border-radius) 0 0 !important;}
-            .card-footer:last-child{border-radius:0 0 var(--tblr-card-inner-border-radius) var(--tblr-card-inner-border-radius) !important;}
-        }
         :root, [data-bs-theme="light"], [data-bs-theme="dark"]{
             --tblr-primary: {{ $themeColor }};
             --tblr-primary-rgb: {{ $themeColorRgb }};
             --tblr-primary-darken: color-mix(in srgb, {{ $themeColor }}, #000 12%);
         }
+        body.lms-auth-body {
+            background:
+                radial-gradient(circle at 12% 10%, rgba(var(--tblr-primary-rgb), 0.09), transparent 40%),
+                radial-gradient(circle at 88% 85%, rgba(var(--tblr-primary-rgb), 0.06), transparent 42%),
+                var(--lms-bg);
+            min-height: 100svh;
+        }
+        .lms-auth-theme-btn {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 10;
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 0.75rem;
+            border: 1px solid var(--lms-border);
+            background: var(--lms-surface);
+            color: var(--tblr-body-color);
+            display: grid;
+            place-items: center;
+            box-shadow: var(--lms-shadow-xs);
+            cursor: pointer;
+        }
+        .lms-auth-theme-btn:hover { color: var(--tblr-primary); }
+        .page.page-center { min-height: 100svh; height: auto; justify-content: flex-start; }
+        .page-center > .container-tight { flex-shrink: 0; margin-top: auto; margin-bottom: auto; max-width: 29rem; }
+        .lms-auth-card { box-shadow: var(--lms-shadow-md); border-radius: var(--lms-radius-lg) !important; }
+        .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 1rem; }
+        .auth-tabs a {
+            display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.6rem;
+            border: 1px solid var(--lms-border); border-radius: 0.75rem;
+            color: var(--tblr-secondary-color); background: var(--lms-surface); text-decoration: none; font-weight: 600;
+        }
+        .auth-tabs a[aria-current="page"] {
+            color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.09);
+            border-color: rgba(var(--tblr-primary-rgb), 0.35);
+        }
+        .activation-code-input { font-family: monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+        .activation-code-input::placeholder { font-family: var(--lms-font); font-size: 0.875rem; text-transform: none; letter-spacing: normal; }
     </style>
 </head>
-<body class="d-flex flex-column">
+<body class="d-flex flex-column lms-auth-body">
+    <button type="button" class="lms-auth-theme-btn hide-theme-dark" title="Mode gelap" aria-label="Aktifkan mode gelap" onclick="document.documentElement.setAttribute('data-bs-theme','dark');try{localStorage.setItem('lms-theme','dark');}catch(e){}">
+        <i class="ti ti-moon fs-3"></i>
+    </button>
+    <button type="button" class="lms-auth-theme-btn hide-theme-light" title="Mode terang" aria-label="Aktifkan mode terang" onclick="document.documentElement.setAttribute('data-bs-theme','light');try{localStorage.setItem('lms-theme','light');}catch(e){}">
+        <i class="ti ti-sun fs-3"></i>
+    </button>
+
     <div class="page page-center">
         <div class="container container-tight py-4">
-            @php($loginLogoHeight = max(48, (int) round($logoHeight * 1.5)))
+            @php($loginLogoHeight = max(48, (int) round($logoHeight * 1.45)))
             <div class="text-center mb-4">
-                <a href="{{ route('login') }}" class="navbar-brand navbar-brand-autodark d-inline-flex flex-column align-items-center">
-                    <img src="{{ $logoUrl }}" height="{{ $loginLogoHeight }}" alt="{{ $headerTitle }}" style="max-height:{{ $loginLogoHeight }}px;width:auto;">
+                <a href="{{ route('login') }}" class="navbar-brand {{ $hasLogoDark ? '' : 'navbar-brand-autodark' }} d-inline-flex flex-column align-items-center text-decoration-none">
+                    <img src="{{ $logoUrl }}" height="{{ $loginLogoHeight }}" alt="{{ $headerTitle }}" class="{{ $hasLogoDark ? 'brand-logo-light' : '' }}" style="max-height:{{ $loginLogoHeight }}px;width:auto;">
+                    @if ($hasLogoDark)
+                        <img src="{{ $logoDarkUrl }}" height="{{ $loginLogoHeight }}" alt="{{ $headerTitle }}" class="brand-logo-dark" style="max-height:{{ $loginLogoHeight }}px;width:auto;">
+                    @endif
                     @unless ($hideHeaderTitle)
-                        <span class="fw-bold fs-1 text-primary mt-2">{{ $headerTitle }}</span>
+                        <span class="fw-bold fs-1 text-primary mt-2" style="letter-spacing:-0.025em;">{{ $headerTitle }}</span>
                     @endunless
                 </a>
             </div>
 
             @yield('content')
 
-            <div class="text-center text-secondary mt-3 small">
+            <div class="text-center text-secondary mt-4 small">
                 {{ $footerText }}
             </div>
         </div>

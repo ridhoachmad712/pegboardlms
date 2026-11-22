@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Kelas Saya')
-@section('page-pretitle', 'Administrasi')
+@section('page-pretitle', 'Perkuliahan')
 @section('page-title', 'Kelas Saya')
 
 @section('page-actions')
@@ -14,18 +14,19 @@
 @endsection
 
 @section('content')
-{{-- Filter Aktif / Selesai + dropdown semester --}}
 @php($periodeLabel = $periode === 'all' ? 'Semua semester' : ($periode === 'active' ? $activeLabel : \App\Models\Semester::keyLabel($periode)))
+@php($v3Colors = ['var(--v3-blue)', 'var(--v3-teal)', 'var(--v3-green)', 'var(--v3-coral)', 'var(--v3-amber)'])
+
 <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
-    <ul class="nav nav-pills gap-1">
+    <ul class="nav nav-pills gap-1 mobile-segmented">
         <li class="nav-item">
             <a class="nav-link {{ $filter === 'active' ? 'active' : '' }}" href="{{ route('courses.index', ['periode' => $periode]) }}">
-                <i class="ti ti-school me-1"></i>Aktif <span class="badge bg-secondary-lt ms-1">{{ $activeCount }}</span>
+                <i class="ti ti-school me-1"></i>Aktif <span class="badge bg-secondary-lt rounded-pill ms-1">{{ $activeCount }}</span>
             </a>
         </li>
         <li class="nav-item">
             <a class="nav-link {{ $filter === 'completed' ? 'active' : '' }}" href="{{ route('courses.index', ['status' => 'completed', 'periode' => $periode]) }}">
-                <i class="ti ti-circle-check me-1"></i>Selesai <span class="badge bg-secondary-lt ms-1">{{ $completedCount }}</span>
+                <i class="ti ti-circle-check me-1"></i>Selesai <span class="badge bg-secondary-lt rounded-pill ms-1">{{ $completedCount }}</span>
             </a>
         </li>
     </ul>
@@ -66,58 +67,48 @@
         </div>
     </div>
 @else
-    <div class="row row-cards">
-        @foreach ($courses as $course)
-            <div class="col-md-6 col-lg-4">
-                <div class="card card-lift overflow-hidden {{ $course->isCompleted() ? 'course-archived' : '' }}">
-                    @if ($course->isCompleted())
-                        <div class="ribbon ribbon-top bg-green">Selesai</div>
-                    @elseif ($course->ungraded_count > 0)
-                        <a href="{{ route('assignments.index', $course) }}"
-                           class="position-absolute top-0 end-0 m-2 text-decoration-none"
-                           style="z-index:2" title="Pengumpulan menunggu nilai" data-bs-toggle="tooltip">
-                            <span class="badge bg-orange-lt"><i class="ti ti-clipboard-list me-1"></i>{{ $course->ungraded_count }} perlu dinilai</span>
-                        </a>
-                    @endif
-                    <div class="card-body">
-                        <h3 class="card-title mb-2">{{ $course->name }}</h3>
-                        <div class="text-secondary mb-2">
-                            {{ $course->code }}@if ($course->class_name) · {{ $course->class_name }}@endif · {{ $course->semester }} {{ $course->year }}
-                        </div>
-                        <div class="row text-center">
-                            <div class="col">
-                                <div class="h3 mb-0">{{ $course->students_count }}</div>
-                                <div class="text-secondary small">Mahasiswa</div>
-                            </div>
-                            <div class="col">
-                                <div class="h3 mb-0">{{ $course->meetings_count }}</div>
-                                <div class="text-secondary small">Pertemuan</div>
+    <div class="row g-3">
+        @foreach ($courses as $idx => $course)
+            @php($tileColor = $v3Colors[$idx % count($v3Colors)])
+            @php($pct = min(100, (int) round($course->meetings_count / 16 * 100)))
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="card card-lift h-100 d-flex flex-column {{ $course->isCompleted() ? 'course-archived' : '' }}">
+                    <div class="card-body flex-fill d-flex flex-column gap-3">
+                        <div class="d-flex align-items-start gap-3">
+                            <span class="v3-ico-sq text-white" style="width:2.35rem;height:2.35rem;border-radius:10px;font-size:1.15rem;background:{{ $tileColor }};"><i class="ti ti-book"></i></span>
+                            <div class="min-w-0 flex-fill">
+                                <a href="{{ route('courses.show', $course) }}" class="fw-bold text-reset text-decoration-none line-clamp-2" style="font-size:1rem;">{{ $course->name }}</a>
+                                <div class="text-secondary small mt-1">
+                                    {{ $course->code }}@if ($course->class_name) · {{ $course->class_name }}@endif · {{ $course->semester }} {{ $course->year }}
+                                </div>
                             </div>
                         </div>
-                        @php($target = 16)
-                        <div class="mt-3">
-                            <div class="d-flex justify-content-between mb-1 small text-secondary">
-                                <span>Progres pertemuan</span>
-                                <span>{{ $course->meetings_count }}/{{ $target }}</span>
-                            </div>
-                            <div class="progress progress-sm">
-                                <div class="progress-bar" style="width: {{ min(100, round($course->meetings_count / $target * 100)) }}%"></div>
-                            </div>
+
+                        <div class="d-flex justify-content-between small text-secondary num">
+                            <span><i class="ti ti-users me-1"></i>{{ $course->students_count }} Mahasiswa</span>
+                            <span>{{ $course->meetings_count }} / 16 Pertemuan</span>
                         </div>
+
+                        <div class="v3-mini-bar w-100"><span style="width:{{ $pct }}%;background:{{ $tileColor }};"></span></div>
                     </div>
-                    <div class="card-footer">
+                    <div class="card-footer d-flex align-items-center justify-content-between gap-2">
                         @if ($course->isCompleted())
-                            <div class="btn-list">
-                                <a href="{{ route('courses.show', $course) }}" class="btn flex-fill"><i class="ti ti-eye me-1"></i>Lihat Kelas</a>
-                                <form method="POST" action="{{ route('courses.complete', $course) }}">
-                                    @csrf @method('PATCH')
-                                    <button class="btn btn-success" title="Buka kembali (bisa diubah lagi)" data-bs-toggle="tooltip"><i class="ti ti-lock-open me-1"></i>Buka Kembali</button>
-                                </form>
-                            </div>
+                            <a href="{{ route('courses.show', $course) }}" class="btn btn-sm flex-fill"><i class="ti ti-eye me-1"></i>Lihat</a>
+                            <form method="POST" action="{{ route('courses.complete', $course) }}">
+                                @csrf @method('PATCH')
+                                <button class="btn btn-sm btn-success"><i class="ti ti-lock-open me-1"></i>Buka Kembali</button>
+                            </form>
                         @else
-                            <a href="{{ route('courses.show', $course) }}" class="btn btn-primary w-100">
-                                <i class="ti ti-settings me-1"></i>Kelola Kelas
-                            </a>
+                            @if ($course->ungraded_count > 0)
+                                <a href="{{ route('assignments.index', $course) }}" class="small fw-semibold text-decoration-none" style="color:var(--v3-coral);">{{ $course->ungraded_count }} perlu dinilai</a>
+                            @else
+                                <span class="small fw-semibold" style="color:var(--v3-green);">✓ Semua dinilai</span>
+                            @endif
+                            <div class="d-flex gap-1 ms-auto">
+                                <a href="{{ route('attendance.index', $course) }}" class="btn btn-sm btn-icon" title="Absensi" aria-label="Absensi"><i class="ti ti-qrcode"></i></a>
+                                <a href="{{ route('grades.index', $course) }}" class="btn btn-sm btn-icon" title="Penilaian" aria-label="Penilaian"><i class="ti ti-clipboard-check"></i></a>
+                                <a href="{{ route('courses.show', $course) }}" class="btn btn-sm btn-primary">Kelola</a>
+                            </div>
                         @endif
                     </div>
                 </div>

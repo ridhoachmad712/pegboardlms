@@ -6,19 +6,27 @@
 @include('courses._hero')
 
 {{-- Kode gabung kelas --}}
-<div class="card bg-primary-lt mb-3">
+<div class="card bg-primary-lt border-0 mb-3">
     <div class="card-body d-flex align-items-center flex-wrap gap-3">
         <div>
             <div class="text-secondary small">Kode gabung kelas</div>
-            <div class="h2 mb-0 fw-bold" style="letter-spacing:.2em">{{ $course->join_code ?? '—' }}</div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="h2 mb-0 fw-bold font-monospace" style="letter-spacing:.18em">{{ $course->join_code ?? '—' }}</span>
+                @if ($course->join_code)
+                    <button type="button" class="btn btn-sm btn-icon bg-white text-primary border-0 shadow-sm" title="Salin kode gabung" aria-label="Salin kode gabung"
+                            onclick="navigator.clipboard.writeText('{{ $course->join_code }}').then(()=>{this.querySelector('i').className='ti ti-check'})">
+                        <i class="ti ti-copy"></i>
+                    </button>
+                @endif
+            </div>
         </div>
-        <div class="text-secondary small me-auto">Bagikan kode ini agar mahasiswa gabung sendiri lewat menu <strong>Kelas Saya → Gabung Kelas</strong>.</div>
+        <div class="text-secondary small me-auto">Bagikan kode ini agar mahasiswa gabung sendiri lewat menu <strong>Gabung Kelas</strong>.</div>
         @unless ($course->isCompleted())
         <div class="btn-list">
-            <a href="{{ route('enrollments.template') }}" class="btn btn-sm"><i class="ti ti-download me-1"></i>Template CSV</a>
+            <a href="{{ route('enrollments.template') }}" class="btn btn-sm bg-white"><i class="ti ti-download me-1"></i>Template CSV</a>
             <form method="POST" action="{{ route('courses.regenerateCode', $course) }}" data-confirm="Buat kode gabung baru? Kode lama tidak berlaku lagi.">
                 @csrf @method('PATCH')
-                <button class="btn btn-sm"><i class="ti ti-refresh me-1"></i>Kode baru</button>
+                <button class="btn btn-sm bg-white"><i class="ti ti-refresh me-1"></i>Kode baru</button>
             </form>
         </div>
         @endunless
@@ -27,12 +35,12 @@
 
 <div class="card">
     <div class="card-body">
-        <div class="mb-3 d-flex gap-2 align-items-center">
+        <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
             @if (! $students->isEmpty())
-                <input type="text" class="form-control form-control-sm" style="max-width:240px" placeholder="Cari mahasiswa…" data-table-search="#tbl-students">
+                <input type="text" class="form-control form-control-sm flex-fill" style="max-width:260px;min-width:180px" placeholder="Cari nama, NIM, atau email…" data-table-search="#tbl-students">
             @endif
             @unless ($course->isCompleted())
-            <div class="btn-list ms-auto">
+            <div class="btn-list ms-md-auto">
                 <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-import">
                     <i class="ti ti-file-import me-1"></i>Import CSV
                 </button>

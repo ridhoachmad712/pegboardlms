@@ -76,26 +76,32 @@
             @endforeach
         </div>
     @else
-    <div class="row row-cards">
+    <div class="row g-3">
         @foreach ($assignments as $a)
             @php($sub = $mySubs[$a->id] ?? null)
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="d-flex">
-                            <span class="avatar bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt me-3"><i class="ti {{ $a->isQuiz() ? 'ti-help-circle' : 'ti-file-text' }}"></i></span>
-                            <div class="flex-fill">
-                                <div class="d-flex">
-                                    <a href="{{ route('assignments.show', $a) }}" class="fw-bold text-reset">{{ $a->title }}</a>
-                                    <span class="badge bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt ms-auto">{{ $a->isExternalQuiz() ? 'Kuis eksternal' : ucfirst($a->type) }}</span>
+            <div class="col-12 col-md-6">
+                <div class="card card-lift h-100 d-flex flex-column">
+                    <div class="card-body flex-fill">
+                        <div class="d-flex align-items-start gap-3">
+                            <span class="avatar bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt flex-shrink-0"><i class="ti {{ $a->isQuiz() ? 'ti-help-circle' : 'ti-file-text' }} fs-2"></i></span>
+                            <div class="min-w-0 flex-fill">
+                                <div class="d-flex align-items-start gap-2">
+                                    <a href="{{ route('assignments.show', $a) }}" class="fw-bold text-reset text-decoration-none line-clamp-2 flex-fill">{{ $a->title }}</a>
+                                    <span class="badge bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt rounded-pill flex-shrink-0">{{ $a->isExternalQuiz() ? 'Kuis eksternal' : ucfirst($a->type) }}</span>
                                 </div>
-                                <div class="mt-1 d-flex align-items-center gap-2">
+                                <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
+                                    @unless ($a->published)
+                                        <span class="badge bg-secondary-lt rounded-pill"><i class="ti ti-eye-off me-1"></i>Draft</span>
+                                    @endunless
+                                    @if ($a->isGroup())
+                                        <span class="badge bg-teal-lt rounded-pill"><i class="ti ti-users me-1"></i>Kelompok</span>
+                                    @endif
                                     <x-due :date="$a->deadline" />
-                                    @if ($a->deadline)<span class="text-secondary small">{{ $a->deadline->translatedFormat('d M Y H:i') }}</span>@endif
+                                    @if ($a->deadline)<span class="text-secondary small">{{ $a->deadline->translatedFormat('d M Y, H:i') }}</span>@endif
                                 </div>
                                 <div class="mt-2">
                                     @if (auth()->user()->isDosen() && ! $course->isCompleted())
-                                        <span class="text-secondary small"><i class="ti ti-users"></i> {{ $a->submissions_count }} {{ $a->isExternalQuiz() ? 'nilai diinput' : 'pengumpulan' }}</span>
+                                        <span class="text-secondary small"><i class="ti ti-users me-1"></i>{{ $a->submissions_count }} {{ $a->isExternalQuiz() ? 'nilai diinput' : 'pengumpulan' }}</span>
                                     @else
                                         @php($learningStatus = $sub?->isGraded() ? 'graded' : ($sub?->submitted_at ? ($sub->isLate() ? 'late' : 'submitted') : ($a->isPastDeadline() ? 'overdue' : 'not_started')))
                                         <x-learning-status :status="$learningStatus" :score="$sub?->score" />
@@ -104,8 +110,8 @@
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer text-end">
-                        <a href="{{ route('assignments.show', $a) }}" class="btn btn-sm">Buka</a>
+                    <div class="card-footer d-flex justify-content-end">
+                        <a href="{{ route('assignments.show', $a) }}" class="btn btn-sm btn-primary w-100 w-sm-auto"><i class="ti ti-folder-open me-1"></i>Buka</a>
                     </div>
                 </div>
             </div>
