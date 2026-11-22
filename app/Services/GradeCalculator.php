@@ -18,7 +18,7 @@ class GradeCalculator
      *
      * @return array{components: Collection, rows: Collection, summary: array}
      */
-    public function forCourse(Course $course): array
+    public function forCourse(Course $course, ?array $attendanceGrid = null): array
     {
         $components = $course->gradeComponents()->orderBy('id')->get();
 
@@ -31,7 +31,7 @@ class GradeCalculator
         // Persentase kehadiran per mahasiswa (bila ada komponen bertipe kehadiran).
         $attendancePercents = [];
         if ($components->contains(fn ($c) => $c->isAttendance())) {
-            $grid = (new AttendanceService)->gridForCourse($course);
+            $grid = $attendanceGrid ?? (new AttendanceService)->gridForCourse($course);
             foreach ($grid['summary'] as $uid => $s) {
                 $attendancePercents[$uid] = $s['percent']; // null bila belum ada sesi
             }
@@ -66,65 +66,15 @@ class GradeCalculator
             ->groupBy('grade_component_id')
             ->map(fn ($g) => $g->keyBy('user_id'));
 
-        $rows = $students->map(function (User $student) use ($components, $assignmentsByComponent, $submissions, $groupSubs, $manual, $attendancePercents) {
-            $studentSubs = ($submissions->get($student->id) ?? collect())->keyBy('assignment_id');
-            $componentScores = [];
-            $overrides = [];
-            $final = 0.0;
-
-            foreach ($components as $component) {
-                $compAssignments = $assignmentsByComponent->get($component->id) ?? collect();
-                $override = $manual->get($component->id)?->get($student->id);
-                $isOverride = false;
-
-                if ($override) {
-                    // Nilai manual dosen SELALU diutamakan — termasuk override atas
-                    // komponen otomatis (dosen tetap berkuasa mengedit).
-                    $score = (float) $override->score;
-                    $isOverride = true;
-                } elseif ($component->isAttendance()) {
-                    // Otomatis dari persentase kehadiran; 0 bila belum ada sesi.
-                    $percent = $attendancePercents[$student->id] ?? null;
-                    $score = round((float) ($percent ?? 0), 2);
-                } elseif ($compAssignments->isNotEmpty()) {
-                    // Otomatis dari tugas/kuis yang ditautkan (belum dikumpulkan = 0).
-                    $percents = [];
-                    $pendingExternalScore = false;
-                    foreach ($compAssignments as $a) {
-                        $sub = $studentSubs->get($a->id) ?? ($groupSubs[$a->id][$student->id] ?? null);
-                        if ($a->isExternalQuiz() && (! $sub || is_null($sub->score))) {
-                            // Ketiadaan hasil kuis eksternal berarti dosen belum menginput nilai,
-                            // bukan otomatis nilai nol.
-                            $pendingExternalScore = true;
-
-                            continue;
-                        }
-                        $percents[] = ($sub && $a->max_score > 0)
-                            ? (float) $sub->score / $a->max_score * 100
-                            : 0.0;
-                    }
-                    $score = $pendingExternalScore
-                        ? null
-                        : round(array_sum($percents) / count($percents), 2);
-                } else {
-                    $score = null; // komponen manual, belum diisi
-                }
-
-                $componentScores[$component->id] = $score;
-                $overrides[$component->id] = $isOverride;
-                $final += ($score ?? 0) * $component->weight / 100;
-            }
-
-            $final = round($final, 2);
-
-            return [
-                'student' => $student,
-                'components' => $componentScores,
-                'overrides' => $overrides,
-                'final' => $final,
-                'letter' => Grades::letter($final),
-            ];
-        });
+        $rows = $students->map(fn (User $student) => $this->buildStudentRow(
+            $student,
+            $components,
+            $assignmentsByComponent,
+            ($submissions->get($student->id) ?? collect())->keyBy('assignment_id'),
+            $groupSubs,
+            $manual,
+            $attendancePercents[$student->id] ?? null,
+        ));
 
         $finals = $rows->pluck('final');
         $summary = [
@@ -147,15 +97,128 @@ class GradeCalculator
         return compact('components', 'rows', 'summary', 'autoComponentIds');
     }
 
-    /** Nilai untuk satu mahasiswa (tampilan transparansi). */
+    /** Nilai untuk satu mahasiswa (tampilan transparansi — hanya muat data mahasiswa ini). */
     public function forStudent(Course $course, User $student): array
     {
-        $data = $this->forCourse($course);
-        $row = $data['rows']->firstWhere('student.id', $student->id);
+        $components = $course->gradeComponents()->orderBy('id')->get();
+        $assignments = $course->assignments()->whereNotNull('grade_component_id')->get();
+        $assignmentsByComponent = $assignments->groupBy('grade_component_id');
+
+        $attendancePercent = $components->contains(fn ($c) => $c->isAttendance())
+            ? (new AttendanceService)->studentPercent($course, $student->id)
+            : null;
+
+        $studentSubs = $assignments->isEmpty()
+            ? collect()
+            : Submission::whereIn('assignment_id', $assignments->pluck('id'))
+                ->where('user_id', $student->id)
+                ->whereNotNull('score')
+                ->get()
+                ->keyBy('assignment_id');
+
+        $groupSubs = [];
+        $groupAssignmentIds = $assignments->where('mode', Assignment::MODE_KELOMPOK)->pluck('id');
+        if ($groupAssignmentIds->isNotEmpty()) {
+            $groups = AssignmentGroup::whereIn('assignment_id', $groupAssignmentIds)
+                ->whereHas('members', fn ($q) => $q->whereKey($student->id))
+                ->with('submission')
+                ->get();
+            foreach ($groups as $g) {
+                if ($g->submission && ! is_null($g->submission->score)) {
+                    $groupSubs[$g->assignment_id][$student->id] = $g->submission;
+                }
+            }
+        }
+
+        $manual = $components->isEmpty()
+            ? collect()
+            : GradeScore::whereIn('grade_component_id', $components->pluck('id'))
+                ->where('user_id', $student->id)
+                ->whereNotNull('score')
+                ->get()
+                ->groupBy('grade_component_id')
+                ->map(fn ($g) => $g->keyBy('user_id'));
+
+        $row = $this->buildStudentRow(
+            $student,
+            $components,
+            $assignmentsByComponent,
+            $studentSubs,
+            $groupSubs,
+            $manual,
+            $attendancePercent,
+        );
 
         return [
-            'components' => $data['components'],
+            'components' => $components,
             'row' => $row,
+        ];
+    }
+
+    /** Hitung satu baris rekap nilai mahasiswa. */
+    private function buildStudentRow(
+        User $student,
+        Collection $components,
+        Collection $assignmentsByComponent,
+        Collection $studentSubs,
+        array $groupSubs,
+        Collection $manual,
+        ?float $attendancePercent,
+    ): array {
+        $componentScores = [];
+        $overrides = [];
+        $final = 0.0;
+
+        foreach ($components as $component) {
+            $compAssignments = $assignmentsByComponent->get($component->id) ?? collect();
+            $override = $manual->get($component->id)?->get($student->id);
+            $isOverride = false;
+
+            if ($override) {
+                // Nilai manual dosen SELALU diutamakan — termasuk override atas
+                // komponen otomatis (dosen tetap berkuasa mengedit).
+                $score = (float) $override->score;
+                $isOverride = true;
+            } elseif ($component->isAttendance()) {
+                // Otomatis dari persentase kehadiran; 0 bila belum ada sesi.
+                $score = round((float) ($attendancePercent ?? 0), 2);
+            } elseif ($compAssignments->isNotEmpty()) {
+                // Otomatis dari tugas/kuis yang ditautkan (belum dikumpulkan = 0).
+                $percents = [];
+                $pendingExternalScore = false;
+                foreach ($compAssignments as $a) {
+                    $sub = $studentSubs->get($a->id) ?? ($groupSubs[$a->id][$student->id] ?? null);
+                    if ($a->isExternalQuiz() && (! $sub || is_null($sub->score))) {
+                        // Ketiadaan hasil kuis eksternal berarti dosen belum menginput nilai,
+                        // bukan otomatis nilai nol.
+                        $pendingExternalScore = true;
+
+                        continue;
+                    }
+                    $percents[] = ($sub && $a->max_score > 0)
+                        ? (float) $sub->score / $a->max_score * 100
+                        : 0.0;
+                }
+                $score = $pendingExternalScore
+                    ? null
+                    : round(array_sum($percents) / count($percents), 2);
+            } else {
+                $score = null; // komponen manual, belum diisi
+            }
+
+            $componentScores[$component->id] = $score;
+            $overrides[$component->id] = $isOverride;
+            $final += ($score ?? 0) * $component->weight / 100;
+        }
+
+        $final = round($final, 2);
+
+        return [
+            'student' => $student,
+            'components' => $componentScores,
+            'overrides' => $overrides,
+            'final' => $final,
+            'letter' => Grades::letter($final),
         ];
     }
 }

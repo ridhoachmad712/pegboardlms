@@ -72,13 +72,12 @@ class DashboardController extends Controller
 
         // Tugas/kuis dengan pengumpulan belum dinilai
         $needGrading = $actionIds->isEmpty() ? collect() : Assignment::whereIn('course_id', $actionIds)
+            ->whereHas('submissions', fn ($q) => $q->whereNotNull('submitted_at')->whereNull('score'))
             ->withCount(['submissions as ungraded_count' => fn ($q) => $q
                 ->whereNotNull('submitted_at')->whereNull('score')])
             ->with('course')
-            ->get()
-            ->filter(fn ($a) => $a->ungraded_count > 0)
-            ->sortByDesc('ungraded_count')
-            ->values();
+            ->orderByDesc('ungraded_count')
+            ->get();
 
         // Pertemuan yang tanggalnya sudah tiba/lewat tapi belum ada sesi/kehadiran
         $needAttendance = $actionIds->isEmpty() ? collect() : Meeting::whereIn('course_id', $actionIds)
@@ -155,11 +154,12 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        // Kehadiran per kelas + alert <75%
+        // Kehadiran per kelas + alert <75% (2 query massal)
         $lowAttendance = collect();
+        $coursePercents = $attendance->studentPercentsForCourses($courseIds, $user->id);
         $percents = [];
         foreach ($courses as $course) {
-            $p = $attendance->studentPercent($course, $user->id);
+            $p = $coursePercents[$course->id] ?? null;
             $percents[] = $p;
             if (! is_null($p) && $p < 75) {
                 $lowAttendance->push(['course' => $course, 'percent' => $p]);

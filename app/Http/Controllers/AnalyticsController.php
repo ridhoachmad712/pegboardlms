@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ChecksCourseAccess;
-use App\Models\Attendance;
 use App\Models\Course;
 use App\Services\AttendanceService;
 use App\Services\GradeCalculator;
@@ -40,8 +39,8 @@ class AnalyticsController extends Controller
 
     private function build(Course $course): array
     {
-        $grades = (new GradeCalculator())->forCourse($course);
         $attendance = (new AttendanceService())->gridForCourse($course);
+        $grades = (new GradeCalculator())->forCourse($course, $attendance);
 
         // Distribusi nilai akhir (bins)
         $bins = ['0-59' => 0, '60-69' => 0, '70-79' => 0, '80-89' => 0, '90-100' => 0];
@@ -59,16 +58,24 @@ class AnalyticsController extends Controller
             $bins[$key]++;
         }
 
-        // Tren kehadiran per pertemuan (% hadir dari jumlah mahasiswa)
+        // Tren kehadiran per pertemuan (% hadir dari jumlah mahasiswa) — dihitung dari matrix tanpa N+1 query
         $totalStudents = $attendance['students']->count();
         $trendLabels = [];
         $trendValues = [];
         foreach ($attendance['meetings'] as $m) {
-            $hasSession = collect($attendance['matrix'])->contains(fn ($row) => isset($row[$m->id]));
+            $hasSession = false;
+            $hadir = 0;
+            foreach ($attendance['matrix'] as $row) {
+                if (isset($row[$m->id])) {
+                    $hasSession = true;
+                    if ($row[$m->id] === 'hadir') {
+                        $hadir++;
+                    }
+                }
+            }
             if (! $hasSession) {
                 continue;
             }
-            $hadir = Attendance::where('meeting_id', $m->id)->where('status', 'hadir')->count();
             $trendLabels[] = 'P'.$m->number;
             $trendValues[] = $totalStudents > 0 ? round($hadir / $totalStudents * 100, 1) : 0;
         }

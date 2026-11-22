@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Attendance;
 use App\Models\Course;
+use App\Models\Meeting;
 use Illuminate\Support\Collection;
 
 class AttendanceService
@@ -49,11 +50,46 @@ class AttendanceService
         return compact('meetings', 'students', 'matrix', 'summary', 'sessions');
     }
 
-    /** Persentase kehadiran satu mahasiswa di satu kelas. */
+    /** Persentase kehadiran satu mahasiswa di satu kelas (tanpa memuat seluruh grid). */
     public function studentPercent(Course $course, int $studentId): ?float
     {
-        $grid = $this->gridForCourse($course);
+        return $this->studentPercentsForCourses([$course->id], $studentId)[$course->id] ?? null;
+    }
 
-        return $grid['summary'][$studentId]['percent'] ?? null;
+    /**
+     * Persentase kehadiran satu mahasiswa untuk banyak kelas sekaligus (2 query).
+     *
+     * @param  iterable<int>  $courseIds
+     * @return array<int, float|null>
+     */
+    public function studentPercentsForCourses(iterable $courseIds, int $studentId): array
+    {
+        $ids = collect($courseIds)->map(fn ($id) => (int) $id)->unique()->values()->all();
+        if (empty($ids)) {
+            return [];
+        }
+
+        $sessionsByCourse = Meeting::whereIn('meetings.course_id', $ids)
+            ->join('attendances', 'meetings.id', '=', 'attendances.meeting_id')
+            ->groupBy('meetings.course_id')
+            ->selectRaw('meetings.course_id, COUNT(DISTINCT attendances.meeting_id) as sessions')
+            ->pluck('sessions', 'course_id');
+
+        $hadirByCourse = Meeting::whereIn('meetings.course_id', $ids)
+            ->join('attendances', 'meetings.id', '=', 'attendances.meeting_id')
+            ->where('attendances.user_id', $studentId)
+            ->where('attendances.status', 'hadir')
+            ->groupBy('meetings.course_id')
+            ->selectRaw('meetings.course_id, COUNT(DISTINCT attendances.meeting_id) as hadir')
+            ->pluck('hadir', 'course_id');
+
+        $result = [];
+        foreach ($ids as $courseId) {
+            $sessions = (int) ($sessionsByCourse[$courseId] ?? 0);
+            $hadir = (int) ($hadirByCourse[$courseId] ?? 0);
+            $result[$courseId] = $sessions > 0 ? round($hadir / $sessions * 100, 1) : null;
+        }
+
+        return $result;
     }
 }

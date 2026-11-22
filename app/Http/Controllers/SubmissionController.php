@@ -30,7 +30,8 @@ class SubmissionController extends Controller
 
         $user = $request->user();
         abort_if($user->isDosen(), 403);
-        abort_if($assignment->isQuiz(), 404);
+        abort_if($assignment->isQuiz() || ! $assignment->published, 404);
+        abort_if($assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
 
         // Tugas kelompok: pengumpulan ditautkan ke kelompok si mahasiswa (dipakai bersama).
         $group = null;
@@ -133,6 +134,7 @@ class SubmissionController extends Controller
         $user = $request->user();
         abort_unless($this->studentOwns($submission, $user), 403);
         abort_if($submission->assignment->isQuiz(), 404);
+        abort_if($submission->assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
         abort_if($submission->isGraded(), 403, 'Tugas sudah dinilai, tidak bisa dihapus.');
 
         Storage::disk('local')->delete(array_values($submission->filePaths()));

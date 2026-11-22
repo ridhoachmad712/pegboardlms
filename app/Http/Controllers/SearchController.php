@@ -49,6 +49,7 @@ class SearchController extends Controller
             $courseIds = (clone $scopedCourseQuery)->pluck('courses.id');
 
             $assignments = Assignment::whereIn('course_id', $courseIds)
+                ->when(! $user->isDosen(), fn ($query) => $query->where('published', true))
                 ->when($type !== 'all' && $type !== 'assignments', fn ($query) => $query->whereRaw('1 = 0'))
                 ->where('title', 'like', $like)
                 ->with('course')

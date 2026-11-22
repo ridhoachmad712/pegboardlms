@@ -98,7 +98,8 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
 
     // Gabung kelas via kode (mahasiswa)
     Route::get('/join', [EnrollmentController::class, 'showJoin'])->name('enrollments.join.show');
-    Route::post('/join', [EnrollmentController::class, 'join'])->name('enrollments.join');
+    Route::post('/join', [EnrollmentController::class, 'join'])
+        ->middleware('throttle:15,1')->name('enrollments.join');
 
     // Kelas — index & show untuk kedua role (otorisasi di controller)
     Route::get('/courses', [CourseController::class, 'index'])->name('courses.index');

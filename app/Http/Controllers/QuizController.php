@@ -21,6 +21,9 @@ class QuizController extends Controller
 {
     use ChecksCourseAccess;
 
+    /** Toleransi keterlambatan jaringan (detik) saat auto-submit kuis di akhir waktu. */
+    private const QUIZ_GRACE_SECONDS = 60;
+
     // ---------- Dosen: kelola soal ----------
 
     public function questions(Request $request, Assignment $assignment): View
@@ -221,7 +224,8 @@ class QuizController extends Controller
         $this->ensureCourseAccess($request, $assignment->course);
         $user = $request->user();
         abort_unless($user->isMahasiswa(), 403);
-        abort_unless($assignment->isInternalQuiz(), 404);
+        abort_unless($assignment->isInternalQuiz() && $assignment->published, 404);
+        abort_if($assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
         abort_if($assignment->questions->isEmpty(), 404, 'Kuis belum memiliki soal.');
 
         $submission = $assignment->submissionFor($user);
@@ -240,9 +244,16 @@ class QuizController extends Controller
             ]);
         }
 
-        $endsAt = $assignment->duration_minutes
+        $endsAt = $assignment->duration_minutes && $submission->started_at
             ? $submission->started_at->copy()->addMinutes($assignment->duration_minutes)
             : null;
+
+        if ($endsAt && now()->greaterThan($endsAt->copy()->addSeconds(self::QUIZ_GRACE_SECONDS))) {
+            $this->finalizeExpiredQuiz($submission, $assignment, $endsAt);
+
+            return redirect()->route('quizzes.review', $submission)
+                ->with('error', 'Waktu pengerjaan kuis telah habis.');
+        }
 
         return view('quizzes.take', compact('assignment', 'submission', 'endsAt'));
     }
@@ -253,11 +264,23 @@ class QuizController extends Controller
         $this->ensureCourseAccess($request, $assignment->course);
         $user = $request->user();
         abort_unless($user->isMahasiswa(), 403);
-        abort_unless($assignment->isInternalQuiz(), 404);
+        abort_unless($assignment->isInternalQuiz() && $assignment->published, 404);
+        abort_if($assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
 
         $submission = $assignment->submissionFor($user);
         abort_if(! $submission, 404);
         abort_if($submission->submitted_at !== null, 403, 'Kuis sudah dikumpulkan.');
+
+        $endsAt = $assignment->duration_minutes && $submission->started_at
+            ? $submission->started_at->copy()->addMinutes($assignment->duration_minutes)
+            : null;
+
+        if ($endsAt && now()->greaterThan($endsAt->copy()->addSeconds(self::QUIZ_GRACE_SECONDS))) {
+            $this->finalizeExpiredQuiz($submission, $assignment, $endsAt);
+
+            return redirect()->route('quizzes.review', $submission)
+                ->with('error', 'Waktu pengerjaan kuis telah habis. Jawaban yang dikirim melewati batas waktu tidak dapat diproses.');
+        }
 
         $answers = $request->input('answers', []); // [question_id => value]
 
@@ -280,6 +303,24 @@ class QuizController extends Controller
 
         return redirect()->route('quizzes.review', $submission)
             ->with('status', 'Kuis berhasil dikumpulkan.');
+    }
+
+    /** Tutup paksa pengerjaan kuis yang telah melewati batas durasi (termasuk grace period). */
+    private function finalizeExpiredQuiz(Submission $submission, Assignment $assignment, \Illuminate\Support\Carbon $endsAt): void
+    {
+        foreach ($assignment->questions as $q) {
+            $submission->answers()->firstOrCreate(
+                ['quiz_question_id' => $q->id],
+                ['answer' => null, 'score' => $q->isPg() ? 0 : null],
+            );
+        }
+
+        $submission->update([
+            'submitted_at' => $endsAt,
+            'status' => 'late',
+        ]);
+
+        $this->recalculateScore($submission->fresh('answers'), $assignment);
     }
 
     public function review(Request $request, Submission $submission): View

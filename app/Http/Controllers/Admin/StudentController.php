@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\CsvReader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -136,22 +137,20 @@ class StudentController extends Controller
     {
         $request->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'max:2048']]);
 
-        $handle = fopen($request->file('file')->getRealPath(), 'r');
-        if ($handle === false) {
+        $rows = CsvReader::readRows($request->file('file')->getRealPath());
+        if ($rows === null) {
             return back()->with('error', 'Gagal membaca berkas CSV.');
         }
 
         $created = 0;
         $skipped = 0;
-        $row = 0;
-        while (($cols = fgetcsv($handle)) !== false) {
-            $row++;
-            if ($row === 1 && stripos(implode(',', $cols), 'email') !== false) {
+        foreach ($rows as $index => $cols) {
+            if ($index === 0 && stripos(implode(',', $cols), 'email') !== false) {
                 continue;
             }
-            $name = trim($cols[0] ?? '');
-            $email = strtolower(trim($cols[1] ?? ''));
-            $nim = trim($cols[2] ?? '');
+            $name = $cols[0] ?? '';
+            $email = strtolower($cols[1] ?? '');
+            $nim = $cols[2] ?? '';
 
             if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL) || User::where('email', $email)->exists()) {
                 $skipped++;
@@ -167,7 +166,6 @@ class StudentController extends Controller
             ]);
             $created++;
         }
-        fclose($handle);
 
         return back()->with('status', "Import selesai: $created akun dibuat, $skipped dilewati.");
     }

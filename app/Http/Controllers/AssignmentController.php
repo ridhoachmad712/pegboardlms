@@ -107,6 +107,7 @@ class AssignmentController extends Controller
         $this->ensureCourseAccess($request, $assignment->course);
 
         $user = $request->user();
+        abort_if($user->isMahasiswa() && ! $assignment->published, 404);
 
         if ($assignment->isQuiz()) {
             return $this->showQuiz($request, $assignment);
@@ -185,6 +186,7 @@ class AssignmentController extends Controller
     {
         $assignment->load('course');
         $this->ensureCourseAccess($request, $assignment->course);
+        abort_if($request->user()->isMahasiswa() && ! $assignment->published, 404);
         abort_unless($assignment->hasInstructionFile(), 404);
 
         $disk = Storage::disk('local');

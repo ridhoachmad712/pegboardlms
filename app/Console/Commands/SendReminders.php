@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Assignment;
+use App\Models\Course;
 use App\Notifications\ReminderTugas;
 use App\Services\Notifier;
 use Illuminate\Console\Command;
@@ -18,22 +19,36 @@ class SendReminders extends Command
     {
         $emailEnabled = \App\Models\Setting::bool('email_enabled', true);
 
-        // Tugas dengan deadline besok (rentang hari)
+        // Tugas dengan deadline besok (rentang hari) hanya pada kelas aktif
         $start = now()->addDay()->startOfDay();
         $end = now()->addDay()->endOfDay();
 
         $assignments = Assignment::where('published', true)
             ->whereBetween('deadline', [$start, $end])
-            ->with('course.students', 'submissions')
+            ->whereHas('course', fn ($q) => $q->where('status', Course::STATUS_ACTIVE))
+            ->with('course.students', 'submissions', 'groups.members')
             ->get();
 
         $inApp = 0;
         $email = 0;
 
         foreach ($assignments as $assignment) {
-            $submittedIds = $assignment->submissions->pluck('user_id')->all();
+            // Hanya submission yang benar-benar sudah dikumpulkan (bukan kuis yang baru dimulai)
+            $completedSubs = $assignment->submissions->whereNotNull('submitted_at');
+            $submittedIds = $completedSubs->pluck('user_id');
 
-            $pending = $assignment->course->students->whereNotIn('id', $submittedIds);
+            // Tugas kelompok: seluruh anggota kelompok yang sudah mengumpulkan dianggap selesai
+            if ($assignment->isGroup()) {
+                $submittedGroupIds = $completedSubs->pluck('assignment_group_id')->filter()->all();
+                if (! empty($submittedGroupIds)) {
+                    $groupMemberIds = $assignment->groups
+                        ->whereIn('id', $submittedGroupIds)
+                        ->flatMap(fn ($group) => $group->members->pluck('id'));
+                    $submittedIds = $submittedIds->merge($groupMemberIds)->unique();
+                }
+            }
+
+            $pending = $assignment->course->students->whereNotIn('id', $submittedIds->all());
 
             if ($pending->isEmpty()) {
                 continue;
