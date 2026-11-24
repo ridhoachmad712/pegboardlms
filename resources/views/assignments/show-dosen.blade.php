@@ -12,22 +12,30 @@
 @endsection
 
 @section('page-actions')
-    <div class="btn-list">
+    <div class="d-flex align-items-center gap-2">
         @if ($submissions->isNotEmpty())
             <a href="{{ route('grading.show', $assignment) }}" class="btn btn-primary"><i class="ti ti-checkup-list me-1"></i>Mulai menilai</a>
-        @endif
-        @if ($submissions->contains(fn ($submission) => $submission->hasFiles()))
-            <a href="{{ route('submissions.downloadAll', $assignment) }}" class="btn btn-outline-green"><i class="ti ti-file-zip me-1"></i>Unduh semua (ZIP)</a>
         @endif
         <button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#modal-rubrik">
             <i class="ti ti-list-check me-1"></i>Rubrik
             @if ($assignment->rubricCriteria->isNotEmpty())<span class="badge bg-blue-lt ms-1">{{ $assignment->rubricCriteria->count() }}</span>@endif
         </button>
-        <a href="{{ route('assignments.edit', $assignment) }}" class="btn"><i class="ti ti-edit me-1"></i>Edit</a>
-        <form method="POST" action="{{ route('assignments.destroy', $assignment) }}" data-confirm="Hapus tugas ini beserta seluruh pengumpulan?">
-            @csrf @method('DELETE')
-            <button class="btn btn-danger"><i class="ti ti-trash me-1"></i>Hapus</button>
-        </form>
+        <div class="dropdown">
+            <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-label="Opsi tugas lainnya">
+                <i class="ti ti-dots"></i>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end">
+                @if ($submissions->contains(fn ($submission) => $submission->hasFiles()))
+                    <a href="{{ route('submissions.downloadAll', $assignment) }}" class="dropdown-item"><i class="ti ti-file-zip me-2"></i>Unduh semua (ZIP)</a>
+                @endif
+                <a href="{{ route('assignments.edit', $assignment) }}" class="dropdown-item"><i class="ti ti-edit me-2"></i>Edit Tugas</a>
+                <div class="dropdown-divider"></div>
+                <form method="POST" action="{{ route('assignments.destroy', $assignment) }}" data-confirm="Hapus tugas ini beserta seluruh pengumpulan?">
+                    @csrf @method('DELETE')
+                    <button class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i>Hapus Tugas</button>
+                </form>
+            </div>
+        </div>
     </div>
 @endsection
 
@@ -36,75 +44,61 @@
 @php($isGroup = $assignment->isGroup())
 @include('courses._subnav')
 
-{{-- Statistik pengumpulan --}}
-<div class="row row-cards mb-1">
-    <div class="col-6 col-md-3">
-        <div class="card card-sm"><div class="card-body text-center">
-            <div class="h1 m-0">{{ $stats['submitted'] }}<small class="text-secondary fs-4">/{{ $stats['total'] }}</small></div>
-            <div class="text-secondary">{{ $isGroup ? 'Kelompok kumpul' : 'Mengumpulkan' }}</div>
-        </div></div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="card card-sm"><div class="card-body text-center">
-            <div class="h1 m-0 text-red">{{ $stats['late'] }}</div>
-            <div class="text-secondary">Terlambat</div>
-        </div></div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="card card-sm"><div class="card-body text-center">
-            <div class="h1 m-0 text-green">{{ $stats['graded'] }}</div>
-            <div class="text-secondary">Sudah dinilai</div>
-        </div></div>
-    </div>
-    <div class="col-6 col-md-3">
-        {{-- Kartu ini bisa diklik untuk melihat daftar yang belum mengumpulkan --}}
-        <div class="card card-sm {{ $pending->isNotEmpty() ? 'card-link' : '' }}"
-             @if ($pending->isNotEmpty()) role="button" data-bs-toggle="modal" data-bs-target="#modal-pending" @endif>
-            <div class="card-body text-center">
-                <div class="h1 m-0 text-orange">{{ $stats['pending'] }}</div>
-                <div class="text-secondary">{{ $isGroup ? 'Belum berkelompok' : 'Belum mengumpulkan' }} @if ($pending->isNotEmpty())<i class="ti ti-eye ms-1"></i>@endif</div>
-            </div>
+{{-- Ringkasan pengumpulan & metadata terpadu (1 kartu bersih bersekat 1px) --}}
+<div class="card mb-3 overflow-hidden">
+    <div class="v3-summary-grid">
+        <div class="v3-summary-cell">
+            <div class="v3-summary-cell__val">{{ $stats['submitted'] }}<span class="text-secondary fw-normal fs-4">/{{ $stats['total'] }}</span></div>
+            <div class="v3-summary-cell__lbl">{{ $isGroup ? 'Kelompok kumpul' : 'Mengumpulkan' }}</div>
+        </div>
+        <div class="v3-summary-cell">
+            <div class="v3-summary-cell__val" style="color:var(--v3-green);">{{ $stats['graded'] }}</div>
+            <div class="v3-summary-cell__lbl">Sudah dinilai</div>
+        </div>
+        <div class="v3-summary-cell">
+            <div class="v3-summary-cell__val" style="color:var(--v3-coral);">{{ $stats['late'] }}</div>
+            <div class="v3-summary-cell__lbl">Terlambat</div>
+        </div>
+        <div class="v3-summary-cell" @if ($pending->isNotEmpty()) role="button" style="cursor:pointer;" data-bs-toggle="modal" data-bs-target="#modal-pending" @endif>
+            <div class="v3-summary-cell__val" style="color:var(--v3-amber);">{{ $stats['pending'] }}</div>
+            <div class="v3-summary-cell__lbl">{{ $isGroup ? 'Belum berkelompok' : 'Belum kumpul' }} @if ($pending->isNotEmpty())<i class="ti ti-eye ms-1"></i>@endif</div>
         </div>
     </div>
-    <div class="col-12">
-        <div class="progress" style="height:.5rem"><div class="progress-bar bg-primary" style="width:{{ $stats['pct'] }}%" role="progressbar" aria-valuenow="{{ $stats['pct'] }}" aria-valuemin="0" aria-valuemax="100"></div></div>
-        <div class="text-secondary small mt-1">{{ $stats['pct'] }}% kelas sudah mengumpulkan.</div>
-    </div>
-</div>
-
-{{-- Info tugas: strip ringkas (horizontal) --}}
-<div class="card mb-3">
     <div class="card-body">
-        <div class="row g-3">
+        <div class="d-flex align-items-center justify-content-between small text-secondary mb-1">
+            <span>Progres pengumpulan kelas</span>
+            <span class="fw-semibold num">{{ $stats['pct'] }}%</span>
+        </div>
+        <div class="progress mb-3" style="height:6px"><div class="progress-bar bg-primary" style="width:{{ $stats['pct'] }}%" role="progressbar" aria-valuenow="{{ $stats['pct'] }}" aria-valuemin="0" aria-valuemax="100"></div></div>
+
+        <div class="row g-3 small">
             <div class="col-6 col-md-3">
-                <div class="text-secondary small">Deadline</div>
-                <div class="fw-bold">{{ $assignment->deadline?->translatedFormat('d M Y H:i') ?? '—' }}</div>
+                <div class="text-secondary">Deadline</div>
+                <div class="fw-semibold">{{ $assignment->deadline?->translatedFormat('d M Y, H:i') ?? 'Tanpa deadline' }}</div>
             </div>
             <div class="col-6 col-md-3">
-                <div class="text-secondary small">Nilai maksimal</div>
-                <div class="fw-bold">{{ $assignment->max_score }}</div>
+                <div class="text-secondary">Nilai maksimal</div>
+                <div class="fw-semibold num">{{ $assignment->max_score }}</div>
             </div>
             <div class="col-6 col-md-3">
-                <div class="text-secondary small">Bentuk tugas</div>
-                <div class="fw-bold">
-                    {{ $isGroup ? 'Kelompok' : 'Individu' }}
-                    @if ($isGroup && $assignment->group_max)<span class="text-secondary fw-normal">· maks {{ $assignment->group_max }}</span>@endif
-                    <div class="small fw-normal text-secondary">{{ \App\Models\Assignment::SUBMISSION_MODES[$assignment->submission_mode] ?? 'Unggah berkas' }}</div>
+                <div class="text-secondary">Bentuk tugas</div>
+                <div class="fw-semibold">
+                    {{ $isGroup ? 'Kelompok' : 'Individu' }}@if ($isGroup && $assignment->group_max) (maks {{ $assignment->group_max }})@endif
+                    · <span class="text-secondary fw-normal">{{ \App\Models\Assignment::SUBMISSION_MODES[$assignment->submission_mode] ?? 'Unggah berkas' }}</span>
                 </div>
             </div>
             <div class="col-6 col-md-3">
-                <div class="text-secondary small">Penilaian</div>
-                <div class="fw-bold">{{ $assignment->rubricCriteria->isNotEmpty() ? 'Rubrik ('.$assignment->rubricCriteria->count().' kriteria)' : 'Nilai tunggal' }}</div>
+                <div class="text-secondary">Metode nilai</div>
+                <div class="fw-semibold">{{ $assignment->rubricCriteria->isNotEmpty() ? 'Rubrik ('.$assignment->rubricCriteria->count().' kriteria)' : 'Nilai tunggal' }}</div>
             </div>
         </div>
         @if ($assignment->description)
-            <hr class="my-3">
-            <div class="text-secondary" style="white-space:pre-line">{{ $assignment->description }}</div>
+            <div class="border-top mt-3 pt-3 text-secondary content-prose" style="white-space:pre-line">{{ $assignment->description }}</div>
         @endif
         @if ($assignment->hasInstructionFile())
-            <div class="{{ $assignment->description ? 'mt-3' : 'mt-2' }}">
-                <a href="{{ route('assignments.instruction.download', $assignment) }}" class="list-group-item list-group-item-action border rounded d-flex align-items-center gap-2 py-2 px-3">
-                    <span class="avatar avatar-sm bg-blue-lt"><i class="ti ti-file-download" aria-hidden="true"></i></span>
+            <div class="mt-3">
+                <a href="{{ route('assignments.instruction.download', $assignment) }}" class="list-group-item list-group-item-action border rounded-3 d-flex align-items-center gap-2 py-2 px-3">
+                    <span class="v3-ico-sq" style="background:var(--v3-blue-soft);color:var(--v3-blue);"><i class="ti ti-file-download" aria-hidden="true"></i></span>
                     <span class="flex-fill min-w-0"><span class="d-block fw-semibold text-truncate">{{ $assignment->instruction_file_name }}</span><span class="d-block small text-secondary">Lampiran instruksi{{ $assignment->instructionFileSizeLabel() ? ' · '.$assignment->instructionFileSizeLabel() : '' }}</span></span>
                     <i class="ti ti-download text-secondary" aria-hidden="true"></i>
                 </a>
@@ -208,16 +202,16 @@
         <div class="card-body"><x-empty-state icon="ti-inbox" title="Belum ada pengumpulan" /></div>
     @else
         <div class="table-responsive">
-            <table id="tbl-subs" class="table table-vcenter card-table table-sortable">
+            <table id="tbl-subs" class="table table-vcenter card-table table-sortable lms-stack-table">
                 <thead><tr><th>Mahasiswa</th><th>Status</th><th>Waktu</th><th>Nilai</th><th class="no-sort"></th></tr></thead>
                 <tbody>
                     @foreach ($submissions as $sub)
                         <tr data-late="{{ $sub->isLate() ? 1 : 0 }}" data-graded="{{ $sub->isGraded() ? 1 : 0 }}">
-                            <td>{{ $sub->student->name }}<div class="small text-secondary">{{ $sub->student->nim_nip }}</div></td>
-                            <td><span class="badge bg-{{ $sub->isLate() ? 'red' : 'green' }}-lt">{{ $sub->isLate() ? 'Terlambat' : 'Tepat waktu' }}</span></td>
-                            <td class="text-secondary small">{{ $sub->submitted_at?->translatedFormat('d M H:i') }}</td>
-                            <td>{!! $sub->isGraded() ? '<span class="fw-bold">'.\App\Support\Grades::num($sub->score).'</span>' : '<span class="text-secondary">—</span>' !!}</td>
-                            <td class="text-end">
+                            <td data-primary><div><div class="fw-semibold">{{ $sub->student->name }}</div><div class="small text-secondary">{{ $sub->student->nim_nip }}</div></div></td>
+                            <td data-label="Status"><span class="badge bg-{{ $sub->isLate() ? 'red' : 'green' }}-lt">{{ $sub->isLate() ? 'Terlambat' : 'Tepat waktu' }}</span></td>
+                            <td data-label="Waktu" class="text-secondary small">{{ $sub->submitted_at?->translatedFormat('d M H:i') }}</td>
+                            <td data-label="Nilai">{!! $sub->isGraded() ? '<span class="fw-bold num">'.\App\Support\Grades::num($sub->score).'</span>' : '<span class="text-secondary">—</span>' !!}</td>
+                            <td data-actions class="text-end">
                                 <div class="btn-list justify-content-end">
                                     @if ($sub->hasFiles())
                                         @include('assignments._submission-file-actions', ['submission' => $sub, 'title' => $sub->student->name])

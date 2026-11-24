@@ -7,41 +7,38 @@
         @if ($course->isCompleted())
             <form method="POST" action="{{ route('courses.complete', $course) }}">
                 @csrf @method('PATCH')
-                <button class="btn btn-success"><i class="ti ti-lock-open me-1"></i>Buka Kembali</button>
+                <button class="btn btn-sm btn-success"><i class="ti ti-lock-open me-1"></i>Buka Kembali</button>
             </form>
         @else
-            <a href="{{ route('courses.edit', $course) }}" class="btn"><i class="ti ti-edit me-1"></i>Edit</a>
-            @if ($readiness['can_complete'])
-                <form method="POST" action="{{ route('courses.complete', $course) }}"
-                      data-confirm="Tandai kelas ini SELESAI? Setelah selesai, kelas hanya bisa dilihat (read-only). Bisa dibuka kembali bila perlu.">
-                    @csrf @method('PATCH')
-                    <button class="btn btn-success"><i class="ti ti-circle-check me-1"></i>Tandai Selesai</button>
-                </form>
-            @else
-                @php
-                    $reqHtml = '<div class="text-start">'
-                        .'<div class="fw-bold mb-1">Syarat agar bisa ditandai selesai</div>'
-                        .'<div class="mb-1"><i class="ti '.($readiness['enough_meetings'] ? 'ti-circle-check text-green' : 'ti-circle-dashed').' me-1"></i>'
-                            .$readiness['max_meetings'].' pertemuan terpenuhi ('.$readiness['meetings'].'/'.$readiness['max_meetings'].')</div>'
-                        .'<div><i class="ti '.($readiness['all_graded'] ? 'ti-circle-check text-green' : 'ti-circle-dashed').' me-1"></i>'
-                            .'Semua mahasiswa sudah dinilai'
-                            .(! $readiness['all_graded']
-                                ? ' ('.(! $readiness['weight_ok'] ? 'bobot komponen nilai harus 100%' : $readiness['ungraded'].' mahasiswa belum lengkap').')'
-                                : '')
-                        .'</div></div>';
-                @endphp
-                <span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-html="true"
-                      data-bs-placement="bottom" title="{{ $reqHtml }}">
-                    <button class="btn" type="button" disabled style="pointer-events:none">
-                        <i class="ti ti-circle-check me-1"></i>Tandai Selesai
-                    </button>
-                </span>
-            @endif
-            <form method="POST" action="{{ route('courses.destroy', $course) }}"
-                  data-confirm="Hapus kelas ini? Kelas dipindahkan ke tong sampah dan bisa dipulihkan nanti.">
-                @csrf @method('DELETE')
-                <button class="btn btn-danger"><i class="ti ti-trash me-1"></i>Hapus</button>
-            </form>
+            <a href="{{ route('courses.edit', $course) }}" class="btn btn-sm"><i class="ti ti-edit me-1"></i>Edit</a>
+            <div class="dropdown">
+                <button class="btn btn-sm btn-icon" type="button" data-bs-toggle="dropdown" aria-label="Opsi kelas lainnya">
+                    <i class="ti ti-dots"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end">
+                    @if ($readiness['can_complete'])
+                        <form method="POST" action="{{ route('courses.complete', $course) }}"
+                              data-confirm="Tandai kelas ini SELESAI? Setelah selesai, kelas hanya bisa dilihat (read-only). Bisa dibuka kembali bila perlu.">
+                            @csrf @method('PATCH')
+                            <button class="dropdown-item text-success"><i class="ti ti-circle-check me-2"></i>Tandai Selesai</button>
+                        </form>
+                    @else
+                        <?php
+                            $reqText = 'Syarat selesai: '.$readiness['meetings'].'/'.$readiness['max_meetings'].' pertemuan'
+                                .(! $readiness['all_graded'] ? ', '.(! $readiness['weight_ok'] ? 'bobot komponen harus 100%' : $readiness['ungraded'].' mhs belum lengkap nilainya') : '');
+                        ?>
+                        <span class="dropdown-item text-secondary disabled" title="{{ $reqText }}">
+                            <i class="ti ti-lock me-2"></i>Tandai Selesai ({{ $readiness['meetings'] }}/{{ $readiness['max_meetings'] }})
+                        </span>
+                    @endif
+                    <div class="dropdown-divider"></div>
+                    <form method="POST" action="{{ route('courses.destroy', $course) }}"
+                          data-confirm="Hapus kelas ini? Kelas dipindahkan ke tong sampah dan bisa dipulihkan nanti.">
+                        @csrf @method('DELETE')
+                        <button class="dropdown-item text-danger"><i class="ti ti-trash me-2"></i>Hapus Kelas</button>
+                    </form>
+                </div>
+            </div>
         @endif
     @endif
 @endsection
@@ -128,86 +125,99 @@
                         </div>
                     @endunless
                 @endif
-                @if ($isDosen && ! $course->isCompleted())
-                    @php($maxMeetings = \App\Http\Controllers\MeetingController::MAX_MEETINGS)
-                    <div class="mb-3 d-flex align-items-center">
-                        <span class="text-secondary small">{{ $course->meetings->count() }} / {{ $maxMeetings }} pertemuan</span>
-                        <div class="ms-auto">
+                @php($maxMeetings = \App\Http\Controllers\MeetingController::MAX_MEETINGS)
+                @if (($isDosen && ! $course->isCompleted()) || $course->meetings->isNotEmpty())
+                    <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
+                        <span class="text-secondary small me-auto num">
+                            {{ $course->meetings->count() }} / {{ $maxMeetings }} pertemuan
+                        </span>
+                        @if ($course->meetings->isNotEmpty())
+                            <button type="button" class="btn btn-sm" id="expand-all-meetings"><i class="ti ti-chevrons-down me-1"></i>Buka semua</button>
+                            <button type="button" class="btn btn-sm" id="collapse-all-meetings"><i class="ti ti-chevrons-up me-1"></i>Tutup semua</button>
+                        @endif
+                        @if ($isDosen && ! $course->isCompleted())
                             @if ($course->meetings->count() >= $maxMeetings)
-                                <button class="btn" disabled title="Maksimal {{ $maxMeetings }} pertemuan" data-bs-toggle="tooltip"><i class="ti ti-plus me-1"></i>Tambah Pertemuan</button>
+                                <button class="btn btn-sm" disabled title="Maksimal {{ $maxMeetings }} pertemuan" data-bs-toggle="tooltip"><i class="ti ti-plus me-1"></i>Pertemuan</button>
                             @else
-                                <div class="btn-list">
-                                    <button class="btn" data-bs-toggle="modal" data-bs-target="#modal-meeting-generate">
-                                        <i class="ti ti-calendar-plus me-1"></i>Buat Jadwal Sekaligus
-                                    </button>
-                                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-meeting">
-                                        <i class="ti ti-plus me-1"></i>Tambah Pertemuan
-                                    </button>
-                                </div>
+                                <button class="btn btn-sm" data-bs-toggle="modal" data-bs-target="#modal-meeting-generate">
+                                    <i class="ti ti-calendar-plus me-1"></i>Jadwal Sekaligus
+                                </button>
+                                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-meeting">
+                                    <i class="ti ti-plus me-1"></i>Pertemuan
+                                </button>
                             @endif
-                        </div>
-                    </div>
-                @endif
-
-                @if ($course->meetings->isNotEmpty())
-                    <div class="mb-3 d-flex align-items-center gap-2">
-                        <span class="text-secondary small me-auto"><i class="ti ti-folder me-1"></i>{{ $course->meetings->count() }} pertemuan</span>
-                        <button type="button" class="btn btn-sm" id="expand-all-meetings"><i class="ti ti-chevrons-down me-1"></i>Buka semua</button>
-                        <button type="button" class="btn btn-sm" id="collapse-all-meetings"><i class="ti ti-chevrons-up me-1"></i>Tutup semua</button>
+                        @endif
                     </div>
                 @endif
 
                 @forelse ($course->meetings as $meeting)
-                    <div class="card mb-3 overflow-hidden">
-                        <div class="card-header d-flex flex-wrap align-items-start gap-2">
-                            <a class="me-auto d-flex align-items-start text-reset text-decoration-none collapsed gap-2" role="button" style="min-width:0"
+                    <div class="card mb-2">
+                        <div class="card-header py-3 d-flex flex-wrap align-items-center gap-3 border-0">
+                            <a class="me-auto d-flex align-items-center text-reset text-decoration-none collapsed gap-3" role="button" style="min-width:0;flex:1 1 14rem;"
                                data-bs-toggle="collapse" href="#meeting-{{ $meeting->id }}" aria-expanded="false" aria-controls="meeting-{{ $meeting->id }}">
-                                <i class="ti ti-chevron-down meeting-chevron text-secondary mt-1 flex-shrink-0"></i>
-                                <span class="d-block" style="min-width:0">
-                                    <span class="d-flex flex-wrap align-items-center gap-1 mb-1">
-                                        <span class="badge bg-blue-lt">Pertemuan {{ $meeting->number }}</span>
-                                        @if ($meeting->isMandiri())
-                                            <span class="badge bg-purple-lt" title="Mandiri (Full LMS)"><i class="ti ti-device-laptop me-1"></i>Mandiri</span>
-                                        @else
-                                            <span class="badge bg-azure-lt" title="Tatap Muka"><i class="ti ti-users me-1"></i>Tatap Muka</span>
-                                        @endif
-                                    </span>
-                                    <span class="d-block fw-bold">{{ $meeting->topic }}</span>
-                                    <span class="d-flex flex-wrap text-secondary small mt-1" style="gap:.15rem .75rem">
-                                        @if ($meeting->date)<span class="text-nowrap"><i class="ti ti-calendar-event me-1"></i>{{ $meeting->date->translatedFormat('d M Y') }}</span>@endif
-                                        @if ($meeting->isTatapMuka() && $meeting->location)<span class="text-nowrap"><i class="ti ti-map-pin me-1"></i>{{ $meeting->location }}</span>@endif
+                                <span class="v3-meet-num">P{{ $meeting->number }}</span>
+                                <span class="d-block min-w-0 flex-fill">
+                                    <span class="d-block fw-semibold responsive-item-title">{{ $meeting->topic }}</span>
+                                    <span class="d-flex flex-wrap text-secondary small mt-1" style="gap:.15rem .6rem">
+                                        <span>{{ $meeting->isMandiri() ? 'Mandiri' : 'Tatap Muka' }}</span>
+                                        @if ($meeting->date)<span class="text-nowrap">· {{ $meeting->date->translatedFormat('d M Y') }}</span>@endif
+                                        @if ($meeting->isTatapMuka() && $meeting->location)<span class="text-nowrap">· {{ $meeting->location }}</span>@endif
                                         @if (! $meeting->materialsOpen())
-                                            <span class="text-nowrap text-orange" title="{{ $isDosen ? 'Mahasiswa baru bisa melihat materi mulai tanggal pertemuan' : '' }}"><i class="ti ti-lock me-1"></i>Materi dibuka {{ $meeting->date->translatedFormat('d M') }}</span>
-                                            @if ($isDosen)<span class="text-nowrap"><i class="ti ti-file-text me-1"></i>{{ $meeting->materials->count() }} materi</span>@endif
+                                            <span class="text-nowrap text-orange" title="{{ $isDosen ? 'Mahasiswa baru bisa melihat materi mulai tanggal pertemuan' : '' }}">· <i class="ti ti-lock"></i> Dibuka {{ $meeting->date->translatedFormat('d M') }}</span>
+                                            @if ($isDosen)<span class="text-nowrap">· {{ $meeting->materials->count() }} materi</span>@endif
                                         @else
-                                            <span class="text-nowrap"><i class="ti ti-file-text me-1"></i>{{ $meeting->materials->count() }} materi</span>
+                                            <span class="text-nowrap">· {{ $meeting->materials->count() }} materi</span>
                                         @endif
-                                        @if ($meeting->assignments->count())<span class="text-nowrap"><i class="ti ti-checklist me-1"></i>{{ $meeting->assignments->count() }} tugas/kuis</span>@endif
+                                        @if ($meeting->assignments->count())<span class="text-nowrap">· {{ $meeting->assignments->count() }} tugas/kuis</span>@endif
                                     </span>
                                 </span>
+                                <i class="ti ti-chevron-down meeting-chevron text-secondary flex-shrink-0"></i>
                             </a>
                             @if ($isDosen && ! $course->isCompleted())
-                                <div class="btn-list">
-                                    <button class="btn btn-sm" data-bs-toggle="modal" data-bs-target="#edit-meeting-{{ $meeting->id }}">
-                                        <i class="ti ti-edit me-1"></i>Edit
-                                    </button>
-                                    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-material-{{ $meeting->id }}">
-                                        <i class="ti ti-plus me-1"></i>Materi
-                                    </button>
-                                    @if ($aiEnabled)
-                                        <form method="POST" action="{{ route('ai.material.generate', $meeting) }}"
-                                              data-confirm="Buat draf materi dengan AI untuk pertemuan ini? Materi disusun dari RPS (CPL/CPMK/Sub-CPMK), topik, dan PDF yang sudah ada. Bisa diedit setelahnya.">
-                                            @csrf
-                                            <button class="btn btn-sm btn-outline-purple" data-loading="Menyusun materi…"><i class="ti ti-sparkles me-1"></i>Materi AI</button>
-                                        </form>
-                                    @endif
-                                    <a href="{{ route('assignments.create', [$course, 'meeting' => $meeting->id, 'type' => 'tugas']) }}" class="btn btn-sm"><i class="ti ti-checklist me-1"></i>Tugas</a>
-                                    <a href="{{ route('assignments.create', [$course, 'meeting' => $meeting->id, 'type' => 'kuis']) }}" class="btn btn-sm"><i class="ti ti-help-circle me-1"></i>Kuis</a>
-                                    <form method="POST" action="{{ route('meetings.destroy', $meeting) }}"
-                                          data-confirm="Hapus pertemuan ini beserta materinya?">
-                                        @csrf @method('DELETE')
-                                        <button class="btn btn-sm btn-ghost-danger" title="Hapus pertemuan" aria-label="Hapus pertemuan {{ $meeting->number }}" data-bs-toggle="tooltip"><i class="ti ti-trash"></i></button>
-                                    </form>
+                                <div class="d-flex align-items-center gap-1 ms-auto">
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                            <i class="ti ti-plus me-1"></i>Tambah
+                                        </button>
+                                        <div class="dropdown-menu dropdown-menu-end">
+                                            <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modal-material-{{ $meeting->id }}">
+                                                <i class="ti ti-file-plus me-2"></i>Materi (Berkas / Tautan / Video)
+                                            </button>
+                                            @if ($aiEnabled)
+                                                <form method="POST" action="{{ route('ai.material.generate', $meeting) }}"
+                                                      data-confirm="Buat draf materi dengan AI untuk pertemuan ini? Materi disusun dari RPS (CPL/CPMK/Sub-CPMK), topik, dan PDF yang sudah ada. Bisa diedit setelahnya.">
+                                                    @csrf
+                                                    <button class="dropdown-item" data-loading="Menyusun materi…"><i class="ti ti-sparkles me-2"></i>Susun Materi AI</button>
+                                                </form>
+                                            @endif
+                                            <div class="dropdown-divider"></div>
+                                            <a href="{{ route('assignments.create', [$course, 'meeting' => $meeting->id, 'type' => 'tugas']) }}" class="dropdown-item">
+                                                <i class="ti ti-checklist me-2"></i>Buat Tugas
+                                            </a>
+                                            <a href="{{ route('assignments.create', [$course, 'meeting' => $meeting->id, 'type' => 'kuis']) }}" class="dropdown-item">
+                                                <i class="ti ti-help-circle me-2"></i>Buat Kuis
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-icon" type="button" data-bs-toggle="dropdown" aria-label="Opsi pertemuan {{ $meeting->number }}">
+                                            <i class="ti ti-dots"></i>
+                                        </button>
+                                        <div class="dropdown-menu dropdown-menu-end">
+                                            <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#edit-meeting-{{ $meeting->id }}">
+                                                <i class="ti ti-edit me-2"></i>Edit Pertemuan
+                                            </button>
+                                            <a href="{{ route('attendance.session', $meeting) }}" class="dropdown-item">
+                                                <i class="ti ti-qrcode me-2"></i>Sesi Absensi
+                                            </a>
+                                            <div class="dropdown-divider"></div>
+                                            <form method="POST" action="{{ route('meetings.destroy', $meeting) }}"
+                                                  data-confirm="Hapus pertemuan ini beserta materinya?">
+                                                @csrf @method('DELETE')
+                                                <button class="dropdown-item text-danger" aria-label="Hapus pertemuan {{ $meeting->number }}"><i class="ti ti-trash me-2"></i>Hapus Pertemuan</button>
+                                            </form>
+                                        </div>
+                                    </div>
                                 </div>
                             @endif
                             {{-- Presensi mandiri (mahasiswa): chip ringkas & konsisten di kanan-atas kartu --}}
@@ -219,15 +229,15 @@
                                     @elseif ($meeting->attendanceOpen())
                                         <form method="POST" action="{{ route('attendance.selfAttend', $meeting) }}">
                                             @csrf
-                                            <button class="btn btn-sm btn-outline-green"><i class="ti ti-user-check me-1"></i>Tandai hadir</button>
+                                            <button class="btn btn-sm btn-primary"><i class="ti ti-user-check me-1"></i>Tandai hadir</button>
                                         </form>
                                     @else
-                                        <span class="badge bg-secondary-lt py-2" title="Dosen belum membuka presensi"><i class="ti ti-clock me-1"></i>Absensi Belum Dibuka</span>
+                                        <span class="badge bg-secondary-lt py-2" title="Dosen belum membuka presensi"><i class="ti ti-clock me-1"></i>Belum dibuka</span>
                                     @endif
                                 </div>
                             @endif
                         </div>
-                        <div class="collapse" id="meeting-{{ $meeting->id }}">
+                        <div class="collapse border-top" id="meeting-{{ $meeting->id }}">
                         <div class="list-group list-group-flush">
                             @forelse ($meeting->materials as $material)
                                 @if ($material->isText())

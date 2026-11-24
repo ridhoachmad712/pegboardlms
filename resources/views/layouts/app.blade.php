@@ -320,10 +320,11 @@
                         <div class="row g-2 align-items-center">
                             <div class="col-12 col-sm">
                                 @hasSection('breadcrumb')
-                                    <ol class="breadcrumb breadcrumb-arrows mb-1" aria-label="breadcrumbs">@yield('breadcrumb')</ol>
-                                @endif
-                                @hasSection('page-pretitle')
-                                    <div class="page-pretitle">@yield('page-pretitle')</div>
+                                    <ol class="breadcrumb breadcrumb-arrows mb-1 small" aria-label="breadcrumbs">@yield('breadcrumb')</ol>
+                                @else
+                                    @hasSection('page-pretitle')
+                                        <div class="page-pretitle">@yield('page-pretitle')</div>
+                                    @endif
                                 @endif
                                 <h1 class="page-title">@yield('page-title')</h1>
                             </div>

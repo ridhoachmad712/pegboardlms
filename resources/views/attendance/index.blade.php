@@ -4,8 +4,15 @@
 
 @section('hero-actions')
     @if ($isDosen)
-        <a href="{{ route('export.absensi.excel', $course) }}" class="btn btn-outline-green"><i class="ti ti-file-spreadsheet me-1"></i>Excel</a>
-        <a href="{{ route('export.absensi.pdf', $course) }}" class="btn btn-outline-red"><i class="ti ti-file-type-pdf me-1"></i>PDF</a>
+        <div class="dropdown">
+            <button class="btn btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                <i class="ti ti-download me-1"></i>Ekspor
+            </button>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a href="{{ route('export.absensi.excel', $course) }}" class="dropdown-item"><i class="ti ti-file-spreadsheet me-2"></i>Unduh Excel (.xlsx)</a>
+                <a href="{{ route('export.absensi.pdf', $course) }}" class="dropdown-item"><i class="ti ti-file-type-pdf me-2"></i>Unduh PDF</a>
+            </div>
+        </div>
     @endif
 @endsection
 

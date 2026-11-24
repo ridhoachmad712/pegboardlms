@@ -21,19 +21,22 @@
 @endphp
 <header class="admin-header d-print-none">
     <div class="container-xl admin-header-inner">
-        <a href="{{ route('admin.dashboard') }}" class="admin-brand"><span class="admin-brand-icon"><i class="ti ti-shield-check" aria-hidden="true"></i></span><span>Panel admin<small>{{ $appName }}</small></span></a>
+        <a href="{{ route('admin.dashboard') }}" class="admin-brand">
+            <span class="admin-brand-icon"><i class="ti ti-shield-check" aria-hidden="true"></i></span>
+            <span>Panel admin<small>{{ $appName }}</small></span>
+        </a>
+        <nav class="admin-desktop-nav" aria-label="Navigasi admin">
+            @foreach ($primaryAdminLinks as $link)
+                <a href="{{ route($link['route']) }}" @class(['admin-nav-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><i class="ti {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}</a>
+            @endforeach
+            <button type="button" @class(['admin-nav-link', 'active' => $adminMenuActive]) data-bs-toggle="offcanvas" data-bs-target="#admin-menu" aria-controls="admin-menu"><i class="ti ti-settings" aria-hidden="true"></i>Lainnya</button>
+        </nav>
         <div class="admin-header-actions">
             <a href="{{ route('dashboard.dosen') }}" class="btn btn-sm"><i class="ti ti-book me-1" aria-hidden="true"></i>Ruang mengajar</a>
-            <a href="{{ route('notifications.index') }}" class="btn btn-icon btn-sm position-relative" aria-label="Notifikasi"><i class="ti ti-bell" aria-hidden="true"></i><span id="nav-bell-badge" @class(['admin-notification-count', 'd-none' => ($navUnreadCount ?? 0) < 1])>{{ ($navUnreadCount ?? 0) > 9 ? '9+' : ($navUnreadCount ?? 0) }}</span></a>
+            <a href="{{ route('notifications.index') }}" class="btn btn-icon btn-sm position-relative" aria-label="Notifikasi"><i class="ti ti-bell" aria-hidden="true"></i><span id="nav-bell-badge" data-count-url="{{ route('notifications.count') }}" @class(['admin-notification-count', 'd-none' => ($navUnreadCount ?? 0) < 1])>{{ ($navUnreadCount ?? 0) > 9 ? '9+' : ($navUnreadCount ?? 0) }}</span></a>
         </div>
     </div>
 </header>
-<nav class="admin-desktop-nav container-xl d-print-none" aria-label="Navigasi admin">
-    @foreach ($primaryAdminLinks as $link)
-        <a href="{{ route($link['route']) }}" @class(['admin-nav-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><i class="ti {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}</a>
-    @endforeach
-    <button type="button" @class(['admin-nav-link', 'active' => $adminMenuActive]) data-bs-toggle="offcanvas" data-bs-target="#admin-menu" aria-controls="admin-menu"><i class="ti ti-settings" aria-hidden="true"></i>Pengaturan & lainnya</button>
-</nav>
 <nav class="admin-bottom-nav d-print-none" aria-label="Navigasi admin mobile">
     @foreach ($primaryAdminLinks as $link)
         <a href="{{ route($link['route']) }}" @class(['admin-nav-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><i class="ti {{ $link['icon'] }}" aria-hidden="true"></i><span>{{ $link['label'] }}</span></a>

@@ -36,7 +36,7 @@
     <div class="col-12 mb-3">
         <label class="form-label required">Jenis Pertemuan Default</label>
         <select name="default_meeting_type" class="form-select @error('default_meeting_type') is-invalid @enderror">
-            @php($dmt = old('default_meeting_type', $course->default_meeting_type ?? 'tatap_muka'))
+            <?php $dmt = old('default_meeting_type', $course->default_meeting_type ?? 'tatap_muka'); ?>
             <option value="tatap_muka" @selected($dmt === 'tatap_muka')>Tatap Muka (jadwal, lokasi, presensi)</option>
             <option value="mandiri" @selected($dmt === 'mandiri')>Mandiri / Full LMS (swa-presensi)</option>
         </select>
@@ -45,20 +45,34 @@
     </div>
 </div>
 
-<hr class="my-4">
-<h3 class="mb-1">RPS — Rencana Pembelajaran Semester</h3>
-<p class="text-secondary small mb-3">Opsional — tersimpan langsung ke RPS mata kuliah. Bisa juga diisi atau diubah nanti lewat tab <strong>RPS</strong>.</p>
-
-@php($syl = $course->syllabus ?? null)
-<x-numbered-list name="syllabus[cpl]" label="CPL — Capaian Pembelajaran Lulusan"
-    :value="old('syllabus.cpl', $syl->cpl ?? '')" placeholder="Satu CPL per baris" />
-<x-numbered-list name="syllabus[cpmk]" label="CPMK — Capaian Pembelajaran Mata Kuliah"
-    :value="old('syllabus.cpmk', $syl->cpmk ?? '')" placeholder="Satu CPMK per baris" />
-<x-numbered-list name="syllabus[sub_cpmk]" label="Sub-CPMK"
-    :value="old('syllabus.sub_cpmk', $syl->sub_cpmk ?? '')" placeholder="Satu Sub-CPMK per baris" />
-<div class="mb-3">
-    <label class="form-label">Deskripsi Mata Kuliah</label>
-    <textarea name="syllabus[description]" class="form-control" rows="3" placeholder="Gambaran umum mata kuliah">{{ old('syllabus.description', $syl->description ?? '') }}</textarea>
-</div>
-<x-numbered-list name="syllabus[references]" label="Referensi / Pustaka"
-    :value="old('syllabus.references', $syl->references ?? '')" placeholder="Satu referensi per baris (buku, jurnal, dll.)" />
+@php
+    $syl = $course->syllabus ?? null;
+    $hasSyllabus = filled(old('syllabus.cpl', $syl->cpl ?? ''))
+        || filled(old('syllabus.cpmk', $syl->cpmk ?? ''))
+        || filled(old('syllabus.sub_cpmk', $syl->sub_cpmk ?? ''))
+        || filled(old('syllabus.description', $syl->description ?? ''))
+        || filled(old('syllabus.references', $syl->references ?? ''));
+@endphp
+<details class="border rounded-3 p-3 mt-2" @if ($hasSyllabus) open @endif>
+    <summary class="d-flex align-items-center justify-content-between fw-semibold" style="cursor:pointer;list-style:none;">
+        <div>
+            <div>RPS — Rencana Pembelajaran Semester <span class="badge bg-secondary-lt ms-1">Opsional</span></div>
+            <div class="text-secondary small fw-normal mt-1">CPL, CPMK, Sub-CPMK, deskripsi, dan referensi. Bisa dilengkapi nanti dari tab RPS.</div>
+        </div>
+        <i class="ti ti-chevron-down text-secondary ms-2"></i>
+    </summary>
+    <div class="pt-3 mt-3 border-top">
+        <x-numbered-list name="syllabus[cpl]" label="CPL — Capaian Pembelajaran Lulusan"
+            :value="old('syllabus.cpl', $syl->cpl ?? '')" placeholder="Satu CPL per baris" />
+        <x-numbered-list name="syllabus[cpmk]" label="CPMK — Capaian Pembelajaran Mata Kuliah"
+            :value="old('syllabus.cpmk', $syl->cpmk ?? '')" placeholder="Satu CPMK per baris" />
+        <x-numbered-list name="syllabus[sub_cpmk]" label="Sub-CPMK"
+            :value="old('syllabus.sub_cpmk', $syl->sub_cpmk ?? '')" placeholder="Satu Sub-CPMK per baris" />
+        <div class="mb-3">
+            <label class="form-label">Deskripsi Mata Kuliah</label>
+            <textarea name="syllabus[description]" class="form-control" rows="3" placeholder="Gambaran umum mata kuliah">{{ old('syllabus.description', $syl->description ?? '') }}</textarea>
+        </div>
+        <x-numbered-list name="syllabus[references]" label="Referensi / Pustaka"
+            :value="old('syllabus.references', $syl->references ?? '')" placeholder="Satu referensi per baris (buku, jurnal, dll.)" />
+    </div>
+</details>

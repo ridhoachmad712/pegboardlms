@@ -67,22 +67,22 @@
                 description="Tambahkan mahasiswa secara manual atau impor dari berkas CSV." />
         @else
             <div class="table-responsive">
-                <table id="tbl-students" class="table table-vcenter table-sortable">
+                <table id="tbl-students" class="table table-vcenter table-sortable lms-stack-table">
                     <thead><tr>@unless ($course->isCompleted())<th class="w-1 no-sort"><input type="checkbox" id="check-all" class="form-check-input" aria-label="Pilih semua mahasiswa"></th>@endunless<th class="w-1 no-sort">#</th><th>Nama</th><th>NIM</th><th>Email</th><th class="no-sort"></th></tr></thead>
                     <tbody>
                         @foreach ($students as $i => $student)
                             <tr>
-                                @unless ($course->isCompleted())<td><input type="checkbox" class="form-check-input student-check" value="{{ $student->id }}" aria-label="Pilih {{ $student->name }}"></td>@endunless
-                                <td class="text-secondary">{{ $i + 1 }}</td>
-                                <td>
+                                @unless ($course->isCompleted())<td data-label="Pilih"><input type="checkbox" class="form-check-input student-check" value="{{ $student->id }}" aria-label="Pilih {{ $student->name }}"></td>@endunless
+                                <td class="text-secondary d-none d-md-table-cell num">{{ $i + 1 }}</td>
+                                <td data-primary>
                                     <div class="d-flex align-items-center">
                                         <x-avatar :name="$student->name" :url="$student->avatarUrl()" class="me-2" />
-                                        {{ $student->name }}
+                                        <span class="fw-semibold">{{ $student->name }}</span>
                                     </div>
                                 </td>
-                                <td>{{ $student->nim_nip ?? '—' }}</td>
-                                <td class="text-secondary">{{ $student->email }}</td>
-                                <td class="text-end">
+                                <td data-label="NIM" class="num">{{ $student->nim_nip ?? '—' }}</td>
+                                <td data-label="Email" class="text-secondary small">{{ $student->email }}</td>
+                                <td data-actions class="text-end">
                                     @unless ($course->isCompleted())
                                     <div class="btn-list justify-content-end">
                                         @if (auth()->user()->isAdmin())

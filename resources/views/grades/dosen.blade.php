@@ -3,12 +3,19 @@
 @section('title', 'Penilaian')
 
 @section('hero-actions')
-    <button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#modal-komponen">
-        <i class="ti ti-adjustments-alt me-1"></i>Komponen Nilai
+    <button type="button" class="btn btn-sm" data-bs-toggle="modal" data-bs-target="#modal-komponen">
+        <i class="ti ti-adjustments-alt me-1"></i>Komponen
         <span class="badge bg-{{ $summary['weight_total'] === 100 ? 'green' : 'orange' }}-lt ms-1">{{ $summary['weight_total'] }}%</span>
     </button>
-    <a href="{{ route('export.nilai.excel', $course) }}" class="btn btn-outline-green"><i class="ti ti-file-spreadsheet me-1"></i>Excel</a>
-    <a href="{{ route('export.nilai.pdf', $course) }}" class="btn btn-outline-red"><i class="ti ti-file-type-pdf me-1"></i>PDF</a>
+    <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+            <i class="ti ti-download me-1"></i>Ekspor
+        </button>
+        <div class="dropdown-menu dropdown-menu-end">
+            <a href="{{ route('export.nilai.excel', $course) }}" class="dropdown-item"><i class="ti ti-file-spreadsheet me-2"></i>Unduh Excel (.xlsx)</a>
+            <a href="{{ route('export.nilai.pdf', $course) }}" class="dropdown-item"><i class="ti ti-file-type-pdf me-2"></i>Unduh PDF</a>
+        </div>
+    </div>
 @endsection
 
 @section('content')
