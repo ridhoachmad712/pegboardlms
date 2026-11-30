@@ -8,14 +8,32 @@ use RuntimeException;
 
 class GeminiProvider implements AiProvider
 {
+    /** Model lawas yang sudah dipensiunkan Google untuk API key baru otomatis dialihkan. */
+    private const RETIRED_MODELS = [
+        'gemini-2.5-flash',
+        'gemini-2.0-flash',
+        'gemini-2.5-pro',
+        'gemini-1.5-flash',
+        'gemini-1.5-pro',
+    ];
+
+    private const FALLBACK_MODELS = [
+        'gemini-3.5-flash-lite',
+        'gemini-3-flash-preview',
+        'gemini-3.1-flash-lite',
+    ];
+
     private ?string $key;
+
     private string $model;
+
     private string $baseUrl;
 
     public function __construct()
     {
         $this->key = Setting::secret('ai_key_gemini') ?: config('services.gemini.key');
-        $this->model = Setting::get('ai_model_gemini') ?: config('services.gemini.model', 'gemini-2.5-flash');
+        $rawModel = Setting::get('ai_model_gemini') ?: config('services.gemini.model', 'gemini-3.5-flash-lite');
+        $this->model = in_array($rawModel, self::RETIRED_MODELS, true) ? 'gemini-3.5-flash-lite' : $rawModel;
         $this->baseUrl = rtrim(config('services.gemini.base_url', 'https://generativelanguage.googleapis.com'), '/');
     }
 
@@ -35,44 +53,74 @@ class GeminiProvider implements AiProvider
             throw new RuntimeException('API key Gemini belum dikonfigurasi.');
         }
 
-        $url = $this->baseUrl.'/v1beta/models/'.$this->model.':generateContent';
+        $candidates = array_values(array_unique(array_merge([$this->model], self::FALLBACK_MODELS)));
+        $lastError = null;
 
-        $is25 = str_starts_with($this->model, 'gemini-2.5');
-        $genConfig = [
-            // Model seri 2.5 menghitung thinking token di dalam maxOutputTokens; beri ruang ekstra agar JSON tidak terpotong.
-            'maxOutputTokens' => $is25 ? max($maxTokens + 2048, 4096) : $maxTokens,
-        ];
-        if (str_starts_with($this->model, 'gemini-2.5-flash')) {
-            $genConfig['thinkingConfig'] = ['thinkingBudget' => 512];
+        foreach ($candidates as $idx => $model) {
+            $url = $this->baseUrl.'/v1beta/models/'.$model.':generateContent';
+
+            $response = Http::withHeaders(['content-type' => 'application/json'])
+                ->timeout(35)
+                ->post($url.'?key='.urlencode($this->key), [
+                    'systemInstruction' => ['parts' => [['text' => $system]]],
+                    'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                    'generationConfig' => $this->buildGenerationConfig($model, $maxTokens),
+                ]);
+
+            if ($response->failed()) {
+                $status = $response->status();
+                $msg = $response->json('error.message') ?? $response->body();
+                $lastError = 'Gemini error ('.$status.'): '.$msg;
+
+                // Bila model sedang sibuk (503) atau tidak tersedia untuk key baru (404), coba model cadangan berikutnya.
+                if (in_array($status, [404, 503], true) && $idx < count($candidates) - 1) {
+                    continue;
+                }
+
+                throw new RuntimeException($lastError);
+            }
+
+            $text = collect($response->json('candidates.0.content.parts', []))
+                ->reject(fn ($part) => is_array($part) && ! empty($part['thought']))
+                ->pluck('text')
+                ->filter(fn ($t) => is_string($t) && $t !== '')
+                ->implode("\n");
+
+            if (trim($text) === '') {
+                $reason = $response->json('candidates.0.finishReason')
+                    ?? $response->json('promptFeedback.blockReason')
+                    ?? 'respons kosong';
+                $lastError = 'Gemini tidak mengembalikan teks ('.$reason.').';
+                if ($idx < count($candidates) - 1) {
+                    continue;
+                }
+                throw new RuntimeException($lastError);
+            }
+
+            return $text;
         }
 
-        $response = Http::withHeaders(['content-type' => 'application/json'])
-            ->timeout(60)
-            ->post($url.'?key='.urlencode($this->key), [
-                'systemInstruction' => ['parts' => [['text' => $system]]],
-                'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-                'generationConfig' => $genConfig,
-            ]);
+        throw new RuntimeException($lastError ?? 'Gagal menghubungi layanan Gemini.');
+    }
 
-        if ($response->failed()) {
-            $msg = $response->json('error.message') ?? $response->body();
-            throw new RuntimeException('Gemini error ('.$response->status().'): '.$msg);
+    /** @return array<string, mixed> */
+    private function buildGenerationConfig(string $model, int $maxTokens): array
+    {
+        if (preg_match('/^gemini-(3\.[5-9]|[4-9])/', $model)) {
+            return [
+                'maxOutputTokens' => max($maxTokens + 1024, 2048),
+                'thinkingConfig' => ['thinkingLevel' => 'LOW'],
+            ];
         }
 
-        $text = collect($response->json('candidates.0.content.parts', []))
-            ->reject(fn ($part) => is_array($part) && ! empty($part['thought']))
-            ->pluck('text')
-            ->filter(fn ($t) => is_string($t) && $t !== '')
-            ->implode("\n");
-
-        if (trim($text) === '') {
-            $reason = $response->json('candidates.0.finishReason')
-                ?? $response->json('promptFeedback.blockReason')
-                ?? 'respons kosong';
-            throw new RuntimeException('Gemini tidak mengembalikan teks ('.$reason.').');
+        if (preg_match('/^gemini-(3-|3\.[0-4]|2\.5-flash|flash)/', $model)) {
+            return [
+                'maxOutputTokens' => max($maxTokens + 1024, 2048),
+                'thinkingConfig' => ['thinkingBudget' => 0],
+            ];
         }
 
-        return $text;
+        return ['maxOutputTokens' => $maxTokens];
     }
 
     public function testConnection(): array
@@ -83,7 +131,7 @@ class GeminiProvider implements AiProvider
         try {
             $this->complete('You are an assistant.', 'Balas dengan satu kata: OK', 64);
 
-            return ['ok' => true, 'message' => 'Koneksi Gemini berhasil — model "'.$this->model.'" aktif.'];
+            return ['ok' => true, 'message' => 'Koneksi Gemini berhasil — model "'.$this->model.'" siap digunakan.'];
         } catch (\Throwable $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }

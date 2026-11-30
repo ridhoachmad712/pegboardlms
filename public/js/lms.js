@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', function () {
-    var bs = window.bootstrap;
+    var bs = window.bootstrap || (window.tabler && (window.tabler.bootstrap || window.tabler));
     if (!bs) return;
 
     // Desktop sidebar collapse toggle (state tersimpan di localStorage)

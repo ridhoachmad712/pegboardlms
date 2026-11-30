@@ -325,30 +325,32 @@ class AiGradingTest extends TestCase
         $this->assertDatabaseHas('notifications', ['user_id' => $student->id, 'type' => 'grade']);
     }
 
-    public function test_gemini_25_thinking_parts_provider_autofallback_and_multiline_json_repair(): void
+    public function test_gemini_3x_retired_upgrade_503_failover_provider_autofallback_and_multiline_json_repair(): void
     {
-        // Bila admin menyimpan key Gemini tetapi ai_provider masih tertinggal di anthropic (tanpa key),
-        // AiProviderFactory otomatis memilih gemini yang sudah terkonfigurasi.
+        // Bila admin sebelumnya menyimpan model lawas gemini-2.5-flash & ai_provider masih di anthropic (tanpa key),
+        // AiProviderFactory otomatis memilih gemini dan GeminiProvider mengalihkan ke seri 3.x + failover 503.
         Setting::put('ai_enabled', '1');
         Setting::put('ai_provider', 'anthropic');
-        Setting::put('ai_model_gemini', 'gemini-2.5-flash');
+        Setting::put('ai_model_gemini', 'gemini-3.8-flash');
         Setting::putSecret('ai_key_gemini', 'AIzaFakeKey123');
 
         $this->assertSame('gemini', AiProviderFactory::active());
 
         Http::fake([
-            'generativelanguage.googleapis.com/*' => function ($request) {
+            'generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash*' => Http::response([
+                'error' => ['code' => 503, 'message' => 'Model experiencing high demand.'],
+            ], 503),
+            'generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite*' => function ($request) {
                 $genCfg = $request['generationConfig'] ?? [];
-                $this->assertGreaterThanOrEqual(3800, $genCfg['maxOutputTokens'] ?? 0);
-                $this->assertSame(512, $genCfg['thinkingConfig']['thinkingBudget'] ?? null);
+                $this->assertGreaterThanOrEqual(2048, $genCfg['maxOutputTokens'] ?? 0);
+                $this->assertSame('LOW', $genCfg['thinkingConfig']['thinkingLevel'] ?? null);
 
-                // Simulasikan Gemini 2.5 mengembalikan blok thought + teks JSON dengan newline mentah di dalam string
                 return Http::response([
                     'candidates' => [[
                         'finishReason' => 'STOP',
                         'content' => [
                             'parts' => [
-                                ['thought' => true, 'text' => 'Mari evaluasi jawaban mahasiswa ini terlebih dahulu...'],
+                                ['thought' => true, 'text' => 'Evaluasi internal...'],
                                 ['text' => "{\n\"score\": 91,\n\"feedback\": \"Kelebihan:\n- Konsep sangat jelas\n- Contoh relevan\",\n}"],
                             ],
                         ],

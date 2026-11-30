@@ -8,6 +8,18 @@
 @php($keys = ['anthropic' => 'key_anthropic', 'openai' => 'key_openai', 'gemini' => 'key_gemini'])
 <div class="row justify-content-center">
     <div class="col-lg-9">
+        @if (session('status'))
+            <div class="alert alert-success alert-dismissible mb-3" role="alert">
+                <div class="d-flex align-items-center"><i class="ti ti-circle-check me-2 fs-3"></i><div>{{ session('status') }}</div></div>
+                <a class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></a>
+            </div>
+        @endif
+        @if (session('error'))
+            <div class="alert alert-danger alert-dismissible mb-3" role="alert">
+                <div class="d-flex align-items-center"><i class="ti ti-alert-triangle me-2 fs-3"></i><div>{{ session('error') }}</div></div>
+                <a class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></a>
+            </div>
+        @endif
         <form class="card" method="POST" action="{{ route('admin.ai.update') }}" data-warn-unsaved x-data="{ active: '{{ $active }}' }">
             @csrf @method('PUT')
             <div class="card-body">

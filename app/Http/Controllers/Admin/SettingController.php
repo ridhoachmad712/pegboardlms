@@ -102,10 +102,13 @@ class SettingController extends Controller
         foreach (\App\Services\Ai\AiProviderFactory::labels() as $key => $label) {
             $dbKey = Setting::secret('ai_key_'.$key);
             $envKey = config($cfgKey[$key]);
+            $savedModel = Setting::get('ai_model_'.$key);
             $providers[$key] = [
                 'label' => $label,
                 'models' => $models[$key],
-                'current_model' => Setting::get('ai_model_'.$key) ?: ($key === 'anthropic' ? config('services.anthropic.model') : array_key_first($models[$key])),
+                'current_model' => ($savedModel && array_key_exists($savedModel, $models[$key]))
+                    ? $savedModel
+                    : ($key === 'anthropic' ? config('services.anthropic.model') : array_key_first($models[$key])),
                 'has_key' => ! empty($dbKey) || ! empty($envKey),
                 'key_from_env' => empty($dbKey) && ! empty($envKey),
             ];
