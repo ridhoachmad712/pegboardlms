@@ -19,11 +19,12 @@
         @endif
         @if (! $assignment->course->isCompleted() && ! \App\Support\Monitoring::active() && $submissions->isNotEmpty())
             @if (($aiEnabled ?? false) && $ungradedCount > 0)
-                <form method="POST" action="{{ route('ai.assignment.gradeBulk', $assignment) }}"
-                      data-confirm="Nilai otomatis {{ $ungradedCount }} pengumpulan yang belum dinilai menggunakan AI? Nilai & feedback akan langsung disimpan (tetap bisa Anda ubah kapan saja).">
-                    @csrf
-                    <button class="btn" data-loading="Menilai dengan AI…"><i class="ti ti-sparkles me-1 text-primary"></i>Nilai AI ({{ $ungradedCount }})</button>
-                </form>
+                <button type="button" class="btn"
+                        data-ai-bulk-url="{{ route('ai.assignment.gradeBulk', $assignment) }}"
+                        data-ai-bulk-total="{{ $ungradedCount }}"
+                        data-ai-bulk-confirm="Nilai otomatis {{ $ungradedCount }} pengumpulan yang belum dinilai menggunakan AI? Nilai &amp; feedback akan langsung disimpan secara bertahap (tetap bisa Anda ubah kapan saja).">
+                    <i class="ti ti-sparkles me-1 text-primary"></i>Nilai AI ({{ $ungradedCount }})
+                </button>
             @elseif (! ($aiEnabled ?? false))
                 <span class="d-inline-block" data-bs-toggle="tooltip" title="Atur provider & API key terlebih dahulu di menu Admin → Integrasi AI">
                     <button type="button" class="btn" disabled><i class="ti ti-sparkles me-1 text-secondary"></i>Nilai AI</button>
@@ -61,6 +62,19 @@
 @php($course = $assignment->course)
 @php($isGroup = $assignment->isGroup())
 @include('courses._subnav')
+
+<div id="ai-bulk-panel" class="card mb-3 d-none" aria-live="polite">
+    <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+            <span id="ai-bulk-spinner" class="spinner-border spinner-border-sm text-primary" role="status"></span>
+            <strong id="ai-bulk-title">Menilai tugas dengan AI…</strong>
+            <span id="ai-bulk-counter" class="badge bg-blue-lt num ms-auto">0 / 0</span>
+            <button type="button" id="ai-bulk-stop" class="btn btn-sm">Hentikan</button>
+        </div>
+        <div class="progress mb-2" style="height:6px"><div id="ai-bulk-bar" class="progress-bar bg-primary" style="width:0%"></div></div>
+        <div id="ai-bulk-detail" class="small text-secondary">Mempersiapkan antrean penilaian…</div>
+    </div>
+</div>
 
 {{-- Ringkasan pengumpulan & metadata terpadu (1 kartu bersih bersekat 1px) --}}
 <div class="card mb-3 overflow-hidden">

@@ -13,9 +13,11 @@ use App\Models\Submission;
 use App\Models\User;
 use App\Services\Ai\AiProvider;
 use App\Services\Ai\AiProviderFactory;
+use App\Services\Ai\GeminiProvider;
 use App\Services\AiService;
 use App\Support\DocumentTextExtractor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -549,5 +551,100 @@ class AiGradingTest extends TestCase
         $this->assertLessThanOrEqual(60.0, $rubricLow[$c1->id]);
         $this->assertLessThanOrEqual(40.0, $rubricLow[$c2->id]);
         $this->assertStringContainsString('Catatan untuk dosen', (string) $respLow->json('feedback'));
+    }
+
+    public function test_bulk_ai_grading_json_batch_processes_one_submission_per_request_and_tracks_skip_ids(): void
+    {
+        [$lecturer, $student1, $course, $meeting] = $this->setupCourse();
+        $student2 = User::factory()->create(['role' => User::ROLE_MAHASISWA, 'nim_nip' => '210901055']);
+        $course->students()->attach($student2->id, ['enrolled_at' => now()]);
+
+        $assignment = Assignment::create([
+            'course_id' => $course->id,
+            'meeting_id' => $meeting->id,
+            'title' => 'Uji Batch Anti-504',
+            'type' => Assignment::TYPE_TUGAS,
+            'submission_mode' => Assignment::SUBMISSION_TEXT,
+            'mode' => Assignment::MODE_INDIVIDU,
+            'max_score' => 100,
+            'published' => true,
+        ]);
+
+        // Pengumpulan 1 kosong -> dilewati dan harus masuk skip_ids pada permintaan kedua
+        $subEmpty = Submission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student1->id,
+            'answer_text' => '',
+            'status' => 'ontime',
+            'submitted_at' => now(),
+        ]);
+
+        // Pengumpulan 2 valid -> harus dinilai setelah subEmpty dilewati
+        $subValid = Submission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student2->id,
+            'answer_text' => 'Jawaban analisis ekonomi lengkap dan relevan.',
+            'status' => 'ontime',
+            'submitted_at' => now(),
+        ]);
+
+        $this->bindFakeAi(fn () => json_encode([
+            'relevant' => true,
+            'score' => 88,
+            'feedback' => 'Analisis bagus.',
+        ]));
+
+        // Permintaan batch 1: memproses subEmpty (gagal -> skipped=1, remaining=1, done=false)
+        $this->actingAs($lecturer)
+            ->postJson(route('ai.assignment.gradeBulk', $assignment), ['skip_ids' => []])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'done' => false,
+                'processed_id' => $subEmpty->id,
+                'graded' => 0,
+                'skipped' => 1,
+                'remaining' => 1,
+            ]);
+
+        // Permintaan batch 2: melewati subEmpty -> menilai subValid (graded=1, remaining=0, done=true)
+        $this->actingAs($lecturer)
+            ->postJson(route('ai.assignment.gradeBulk', $assignment), ['skip_ids' => [$subEmpty->id]])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'done' => true,
+                'processed_id' => $subValid->id,
+                'graded' => 1,
+                'skipped' => 0,
+                'score' => 88.0,
+                'remaining' => 0,
+            ]);
+
+        $this->assertNull($subEmpty->fresh()->score);
+        $this->assertEquals(88.0, (float) $subValid->fresh()->score);
+
+        // Pastikan GeminiProvider juga failover ke model cadangan saat ConnectionException (timeout)
+        config(['services.gemini.retry_sleep_seconds' => 0]);
+        Setting::put('ai_enabled', '1');
+        Setting::put('ai_provider', 'gemini');
+        Setting::put('ai_model_gemini', 'gemini-3.5-flash-lite');
+        Setting::putSecret('ai_key_gemini', 'AIzaFakeKey123');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite*' => function () {
+                throw new ConnectionException('cURL error 28: Operation timed out');
+            },
+            'generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview*' => Http::response([
+                'candidates' => [[
+                    'finishReason' => 'STOP',
+                    'content' => ['parts' => [['text' => '{"score": 82, "feedback": "Berhasil lewat failover."}']]],
+                ]],
+            ], 200),
+        ]);
+
+        $provider = new GeminiProvider();
+        $out = $provider->complete('sys', 'prompt', 500);
+        $this->assertStringContainsString('Berhasil lewat failover', $out);
     }
 }

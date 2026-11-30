@@ -9,6 +9,7 @@ use App\Models\Meeting;
 use App\Models\Submission;
 use App\Services\AiGrader;
 use App\Services\AiService;
+use App\Services\GradingQueue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -197,15 +198,74 @@ class AiController extends Controller
         }
     }
 
-    /** Nilai massal seluruh pengumpulan tugas yang belum dinilai dengan AI. */
-    public function bulkGradeSubmissions(Request $request, Assignment $assignment, AiGrader $grader): RedirectResponse
+    /** Nilai massal pengumpulan tugas yang belum dinilai (1 per request bila JSON AJAX agar anti-504). */
+    public function bulkGradeSubmissions(Request $request, Assignment $assignment, AiGrader $grader): RedirectResponse|JsonResponse
     {
         $assignment->load('course', 'rubricCriteria');
         $this->ensureCourseOwner($request, $assignment->course);
         abort_if($assignment->isQuiz(), 404);
 
         if (! $grader->isAvailable()) {
-            return back()->with('error', 'Fitur AI belum aktif. Atur provider & API key di Pengaturan → Integrasi AI.');
+            $msg = 'Fitur AI belum aktif. Atur provider & API key di Pengaturan → Integrasi AI.';
+
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => $msg], 422)
+                : back()->with('error', $msg);
+        }
+
+        if ($request->expectsJson()) {
+            $skipIds = collect((array) $request->input('skip_ids', []))
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn ($id) => $id > 0)
+                ->unique()
+                ->take(200)
+                ->values()
+                ->all();
+
+            $sub = $assignment->submissions()
+                ->with(['student', 'group'])
+                ->whereNull('score')
+                ->when(! empty($skipIds), fn ($q) => $q->whereNotIn('id', $skipIds))
+                ->orderBy('id')
+                ->first();
+
+            if (! $sub) {
+                return response()->json(['ok' => true, 'done' => true, 'remaining' => 0]);
+            }
+
+            $sub->setRelation('assignment', $assignment);
+            $label = GradingQueue::label($sub, $assignment);
+            $graded = 0;
+            $skipped = 0;
+            $score = null;
+            $errorMsg = null;
+
+            try {
+                $res = $grader->gradeAndSaveSubmission($sub);
+                $graded = 1;
+                $score = $res['score'];
+            } catch (Throwable $e) {
+                $skipped = 1;
+                $errorMsg = $e->getMessage();
+            }
+
+            $excluded = array_merge($skipIds, [$sub->id]);
+            $remaining = $assignment->submissions()
+                ->whereNull('score')
+                ->whereNotIn('id', $excluded)
+                ->count();
+
+            return response()->json([
+                'ok' => true,
+                'done' => $remaining === 0,
+                'processed_id' => $sub->id,
+                'label' => $label,
+                'graded' => $graded,
+                'skipped' => $skipped,
+                'score' => $score,
+                'error' => $errorMsg,
+                'remaining' => $remaining,
+            ]);
         }
 
         $ungraded = $assignment->submissions()
@@ -217,12 +277,20 @@ class AiController extends Controller
             return back()->with('status', 'Tidak ada pengumpulan yang menunggu penilaian.');
         }
 
-        @set_time_limit(300);
+        @set_time_limit(120);
+        $deadline = microtime(true) + 40.0;
         $graded = 0;
         $skipped = 0;
+        $processed = 0;
+        $stoppedEarly = false;
         $lastError = null;
 
         foreach ($ungraded as $sub) {
+            if ($processed > 0 && microtime(true) >= $deadline) {
+                $stoppedEarly = true;
+                break;
+            }
+            $processed++;
             $sub->setRelation('assignment', $assignment);
             try {
                 $grader->gradeAndSaveSubmission($sub);
@@ -233,7 +301,7 @@ class AiController extends Controller
             }
         }
 
-        if ($graded === 0 && $skipped > 0) {
+        if ($graded === 0 && $skipped > 0 && ! $stoppedEarly) {
             return back()->with('error', "Tidak ada pengumpulan yang berhasil dinilai AI ({$skipped} dilewati: {$lastError})");
         }
 
@@ -241,6 +309,10 @@ class AiController extends Controller
         if ($skipped > 0) {
             $reason = $lastError ? ': '.Str::limit($lastError, 120) : '';
             $msg .= " {$skipped} dilewati (perlu dinilai manual{$reason}).";
+        }
+        if ($stoppedEarly) {
+            $leftCount = $assignment->submissions()->whereNull('score')->count();
+            $msg = "Penilaian AI berhenti sementara untuk mencegah timeout: {$graded} berhasil dinilai, {$leftCount} masih tersisa — klik Nilai AI lagi untuk melanjutkan.";
         }
 
         return back()->with('status', $msg);
@@ -265,15 +337,79 @@ class AiController extends Controller
         }
     }
 
-    /** Nilai massal seluruh jawaban esai kuis yang belum dinilai pada kuis internal. */
-    public function bulkGradeEssays(Request $request, Assignment $assignment, AiGrader $grader): RedirectResponse
+    /** Nilai massal jawaban esai kuis yang belum dinilai (1 peserta per request bila JSON AJAX agar anti-504). */
+    public function bulkGradeEssays(Request $request, Assignment $assignment, AiGrader $grader): RedirectResponse|JsonResponse
     {
         $assignment->load('course', 'questions');
         $this->ensureCourseOwner($request, $assignment->course);
         abort_unless($assignment->isInternalQuiz(), 404);
 
         if (! $grader->isAvailable()) {
-            return back()->with('error', 'Fitur AI belum aktif. Atur provider & API key di Pengaturan → Integrasi AI.');
+            $msg = 'Fitur AI belum aktif. Atur provider & API key di Pengaturan → Integrasi AI.';
+
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => $msg], 422)
+                : back()->with('error', $msg);
+        }
+
+        if ($request->expectsJson()) {
+            $skipIds = collect((array) $request->input('skip_ids', []))
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn ($id) => $id > 0)
+                ->unique()
+                ->take(200)
+                ->values()
+                ->all();
+
+            $sub = $assignment->submissions()
+                ->with(['student', 'answers'])
+                ->whereNotNull('submitted_at')
+                ->whereNull('score')
+                ->when(! empty($skipIds), fn ($q) => $q->whereNotIn('id', $skipIds))
+                ->orderBy('id')
+                ->first();
+
+            if (! $sub) {
+                return response()->json(['ok' => true, 'done' => true, 'remaining' => 0]);
+            }
+
+            $sub->setRelation('assignment', $assignment);
+            $label = $sub->student?->name ?? 'Peserta';
+            $graded = 0;
+            $skipped = 0;
+            $score = null;
+            $errorMsg = null;
+
+            try {
+                if ($grader->gradeAndSaveQuizEssays($sub) > 0) {
+                    $graded = 1;
+                    $score = $sub->fresh()?->score;
+                } else {
+                    $skipped = 1;
+                }
+            } catch (Throwable $e) {
+                $skipped = 1;
+                $errorMsg = $e->getMessage();
+            }
+
+            $excluded = array_merge($skipIds, [$sub->id]);
+            $remaining = $assignment->submissions()
+                ->whereNotNull('submitted_at')
+                ->whereNull('score')
+                ->whereNotIn('id', $excluded)
+                ->count();
+
+            return response()->json([
+                'ok' => true,
+                'done' => $remaining === 0,
+                'processed_id' => $sub->id,
+                'label' => $label,
+                'graded' => $graded,
+                'skipped' => $skipped,
+                'score' => $score !== null ? (float) $score : null,
+                'error' => $errorMsg,
+                'remaining' => $remaining,
+            ]);
         }
 
         $pendingSubs = $assignment->submissions()
@@ -287,12 +423,20 @@ class AiController extends Controller
             return back()->with('status', 'Tidak ada pengerjaan kuis yang menunggu penilaian esai.');
         }
 
-        @set_time_limit(180);
+        @set_time_limit(120);
+        $deadline = microtime(true) + 40.0;
         $graded = 0;
         $skipped = 0;
+        $processed = 0;
+        $stoppedEarly = false;
         $lastError = null;
 
         foreach ($pendingSubs as $sub) {
+            if ($processed > 0 && microtime(true) >= $deadline) {
+                $stoppedEarly = true;
+                break;
+            }
+            $processed++;
             $sub->setRelation('assignment', $assignment);
             try {
                 if ($grader->gradeAndSaveQuizEssays($sub) > 0) {
@@ -304,8 +448,14 @@ class AiController extends Controller
             }
         }
 
-        if ($graded === 0 && $skipped > 0) {
+        if ($graded === 0 && $skipped > 0 && ! $stoppedEarly) {
             return back()->with('error', "Gagal menilai esai via AI: {$lastError}");
+        }
+
+        if ($stoppedEarly) {
+            $leftCount = $assignment->submissions()->whereNotNull('submitted_at')->whereNull('score')->count();
+
+            return back()->with('status', "Penilaian esai AI berhenti sementara untuk mencegah timeout: {$graded} peserta dinilai, {$leftCount} masih tersisa — klik Nilai Esai AI lagi untuk melanjutkan.");
         }
 
         return back()->with('status', "Penilaian esai AI selesai: {$graded} peserta dinilai".($skipped ? ", {$skipped} dilewati." : '.'));

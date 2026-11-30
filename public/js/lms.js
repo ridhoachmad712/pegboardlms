@@ -66,10 +66,11 @@ document.addEventListener('DOMContentLoaded', function () {
         document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
     })();
 
-    // Modal konfirmasi untuk form/link dengan data-confirm
+    // Modal konfirmasi untuk form/link dengan data-confirm atau aksi callback
     var modalEl = document.getElementById('confirm-modal');
     var modal = modalEl ? new bs.Modal(modalEl) : null;
     var pending = null;
+    var pendingAction = null;
     var okBtn = document.getElementById('confirm-modal-ok');
     var txt = document.getElementById('confirm-modal-text');
 
@@ -79,15 +80,182 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (form.dataset.confirmed === '1') return;
                 e.preventDefault();
                 pending = form;
+                pendingAction = null;
                 txt.textContent = form.getAttribute('data-confirm');
                 modal.show();
             });
         });
 
         okBtn.addEventListener('click', function () {
-            if (pending) { pending.dataset.confirmed = '1'; setLoading(pending); pending.submit(); }
+            if (pending) {
+                pending.dataset.confirmed = '1';
+                setLoading(pending);
+                pending.submit();
+            } else if (typeof pendingAction === 'function') {
+                var fn = pendingAction;
+                pendingAction = null;
+                fn();
+            }
             modal.hide();
         });
+    }
+
+    // Penilaian massal AI bertahap (1 pengumpulan per request AJAX agar anti-504 Gateway Time-out)
+    document.querySelectorAll('[data-ai-bulk-url]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var msg = btn.getAttribute('data-ai-bulk-confirm') || 'Mulai penilaian AI?';
+            var start = function () { runAiBulkBatch(btn); };
+            if (modal && txt) {
+                pending = null;
+                pendingAction = start;
+                txt.textContent = msg;
+                modal.show();
+            } else if (confirm(msg)) {
+                start();
+            }
+        });
+    });
+
+    function runAiBulkBatch(btn) {
+        var url = btn.getAttribute('data-ai-bulk-url');
+        var initialTotal = parseInt(btn.getAttribute('data-ai-bulk-total') || '0', 10) || 0;
+        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        var csrf = csrfMeta ? csrfMeta.getAttribute('content') : '';
+        var panel = document.getElementById('ai-bulk-panel');
+        var titleEl = document.getElementById('ai-bulk-title');
+        var counterEl = document.getElementById('ai-bulk-counter');
+        var barEl = document.getElementById('ai-bulk-bar');
+        var detailEl = document.getElementById('ai-bulk-detail');
+        var stopBtn = document.getElementById('ai-bulk-stop');
+        var spinnerEl = document.getElementById('ai-bulk-spinner');
+
+        var stopped = false;
+        var skipIds = [];
+        var graded = 0;
+        var skipped = 0;
+        var doneCount = 0;
+        var lastError = '';
+        var origHtml = btn.innerHTML;
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Menilai AI…';
+        if (panel) panel.classList.remove('d-none');
+        if (spinnerEl) spinnerEl.classList.remove('d-none');
+        if (stopBtn) {
+            stopBtn.disabled = false;
+            stopBtn.textContent = 'Hentikan';
+            stopBtn.onclick = function () {
+                stopped = true;
+                stopBtn.disabled = true;
+                stopBtn.textContent = 'Menghentikan…';
+            };
+        }
+
+        function updateProgress(detailText) {
+            var totalEst = Math.max(initialTotal, doneCount);
+            if (counterEl) counterEl.textContent = doneCount + ' / ' + totalEst;
+            if (barEl) {
+                var pct = totalEst > 0 ? Math.min(100, Math.round(doneCount / totalEst * 100)) : 100;
+                barEl.style.width = pct + '%';
+            }
+            if (detailEl && detailText) detailEl.textContent = detailText;
+        }
+
+        function callOne(retry) {
+            return fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({ skip_ids: skipIds }),
+            }).then(function (res) {
+                return res.text().then(function (raw) {
+                    var data = null;
+                    try { data = raw ? JSON.parse(raw) : null; } catch (e) {}
+                    if (!res.ok || !data) {
+                        var transient = res.status === 502 || res.status === 504 || res.status === 429 || res.status === 503;
+                        if (transient && retry < 1) {
+                            updateProgress('Server sedang sibuk (HTTP ' + res.status + '), mencoba ulang sebentar lagi…');
+                            return new Promise(function (resolve) { setTimeout(resolve, 3000); }).then(function () {
+                                return callOne(retry + 1);
+                            });
+                        }
+                        var errText = (data && data.message) ? data.message : ('Server mengembalikan HTTP ' + res.status + '.');
+                        throw new Error(errText);
+                    }
+                    return data;
+                });
+            }, function () {
+                if (retry < 1) {
+                    updateProgress('Koneksi terganggu, mencoba ulang…');
+                    return new Promise(function (resolve) { setTimeout(resolve, 3000); }).then(function () {
+                        return callOne(retry + 1);
+                    });
+                }
+                throw new Error('Koneksi ke server terputus.');
+            });
+        }
+
+        function step() {
+            if (stopped) {
+                finish(false, 'Penilaian dihentikan oleh dosen (' + graded + ' berhasil dinilai' + (skipped ? ', ' + skipped + ' dilewati' : '') + ').');
+                return;
+            }
+            updateProgress('Menganalisis pengumpulan ke-' + (doneCount + 1) + '…');
+            callOne(0).then(function (d) {
+                if (!d.ok) {
+                    throw new Error(d.message || 'Gagal menilai.');
+                }
+                if (!d.processed_id) {
+                    finish(true, 'Penilaian AI selesai: ' + graded + ' berhasil dinilai' + (skipped ? ', ' + skipped + ' dilewati.' : '.'));
+                    return;
+                }
+
+                doneCount++;
+                if (d.graded) graded++;
+                if (d.skipped) {
+                    skipped++;
+                    skipIds.push(d.processed_id);
+                    if (d.error) lastError = d.error;
+                }
+                if (typeof d.remaining === 'number') {
+                    initialTotal = doneCount + d.remaining;
+                }
+
+                var label = d.label || ('#' + d.processed_id);
+                var note = d.graded
+                    ? label + ' → Nilai ' + d.score
+                    : label + ' dilewati' + (d.error ? ' (' + d.error + ')' : '');
+                updateProgress(note);
+
+                if (d.done) {
+                    var summary = 'Penilaian AI selesai: ' + graded + ' berhasil dinilai' + (skipped ? ', ' + skipped + ' dilewati' + (lastError ? ' (' + lastError + ')' : '') + '.' : '.');
+                    finish(true, summary);
+                } else {
+                    step();
+                }
+            }).catch(function (err) {
+                finish(false, (err && err.message ? err.message : 'Terjadi kesalahan.') + (graded > 0 ? ' (' + graded + ' pengumpulan yang sudah dinilai tetap tersimpan).' : ''));
+            });
+        }
+
+        function finish(completed, message) {
+            if (spinnerEl) spinnerEl.classList.add('d-none');
+            if (stopBtn) stopBtn.classList.add('d-none');
+            if (titleEl) titleEl.textContent = completed ? 'Penilaian AI Selesai' : 'Penilaian AI Berhenti';
+            if (barEl && completed) barEl.style.width = '100%';
+            if (detailEl) detailEl.textContent = message;
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+            if (graded > 0) {
+                setTimeout(function () { window.location.reload(); }, 1200);
+            }
+        }
+
+        updateProgress('Memulai penilaian bertahap…');
+        step();
     }
 
     function setLoading(form) {

@@ -3,6 +3,7 @@
 namespace App\Services\Ai;
 
 use App\Models\Setting;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -67,28 +68,47 @@ class GeminiProvider implements AiProvider
         $userParts[] = ['text' => $prompt];
 
         $candidates = array_values(array_unique(array_merge([$this->model], self::FALLBACK_MODELS)));
-        $retrySleep = (int) config('services.gemini.retry_sleep_seconds', 5);
+        $retrySleep = (int) config('services.gemini.retry_sleep_seconds', 3);
+        $deadline = microtime(true) + 36.0;
         $lastError = null;
 
-        // Maksimal 2 putaran: putaran 1 merotasi model cadangan (kuota RPM per model terpisah),
-        // putaran 2 memberi jeda singkat bila seluruh model kena batas per menit (429) bersamaan.
+        // Maksimal 2 putaran dengan batas waktu keras <= 36 dtk agar tidak pernah memicu 504 Gateway Time-out.
         for ($pass = 0; $pass < 2; $pass++) {
             if ($pass > 0 && $retrySleep > 0) {
+                if (($deadline - microtime(true)) < ($retrySleep + 6.0)) {
+                    break;
+                }
                 sleep($retrySleep);
             }
 
             $allRateLimited = true;
 
             foreach ($candidates as $idx => $model) {
-                $url = $this->baseUrl.'/v1beta/models/'.$model.':generateContent';
+                $left = $deadline - microtime(true);
+                if ($left < 4.0) {
+                    break 2;
+                }
 
-                $response = Http::withHeaders(['content-type' => 'application/json'])
-                    ->timeout(45)
-                    ->post($url.'?key='.urlencode($this->key), [
-                        'systemInstruction' => ['parts' => [['text' => $system]]],
-                        'contents' => [['role' => 'user', 'parts' => $userParts]],
-                        'generationConfig' => $this->buildGenerationConfig($model, $maxTokens),
-                    ]);
+                $url = $this->baseUrl.'/v1beta/models/'.$model.':generateContent';
+                $reqTimeout = max(8, min(22, (int) floor($left)));
+
+                try {
+                    $response = Http::withHeaders(['content-type' => 'application/json'])
+                        ->connectTimeout(8)
+                        ->timeout($reqTimeout)
+                        ->post($url.'?key='.urlencode($this->key), [
+                            'systemInstruction' => ['parts' => [['text' => $system]]],
+                            'contents' => [['role' => 'user', 'parts' => $userParts]],
+                            'generationConfig' => $this->buildGenerationConfig($model, $maxTokens),
+                        ]);
+                } catch (ConnectionException) {
+                    $allRateLimited = false;
+                    $lastError = 'Koneksi ke Gemini timeout ('.$model.').';
+                    if ($idx < count($candidates) - 1 && ($deadline - microtime(true)) >= 6.0) {
+                        continue;
+                    }
+                    throw new RuntimeException($lastError);
+                }
 
                 if ($response->failed()) {
                     $status = $response->status();

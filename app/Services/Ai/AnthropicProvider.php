@@ -66,13 +66,13 @@ class AnthropicProvider implements AiProvider
         $response = null;
         for ($attempt = 0; $attempt < 2; $attempt++) {
             if ($attempt > 0) {
-                sleep((int) config('services.anthropic.retry_sleep_seconds', 4));
+                sleep((int) config('services.anthropic.retry_sleep_seconds', 2));
             }
             $response = Http::withHeaders([
                 'x-api-key' => $this->key,
                 'anthropic-version' => $this->version,
                 'content-type' => 'application/json',
-            ])->timeout(60)->post($this->baseUrl.'/v1/messages', [
+            ])->connectTimeout(8)->timeout(25)->post($this->baseUrl.'/v1/messages', [
                 'model' => $this->model,
                 'max_tokens' => $maxTokens,
                 'system' => $system,

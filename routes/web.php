@@ -302,13 +302,13 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
         Route::post('/meetings/{meeting}/materials/generate', [AiController::class, 'generateMaterial'])->name('ai.material.generate');
         Route::post('/assignments/{assignment}/generate-questions', [AiController::class, 'generateQuestions'])->name('ai.questions.generate');
         Route::post('/submissions/{submission}/ai-grade', [AiController::class, 'suggestSubmissionGrade'])
-            ->middleware('throttle:20,1')->name('ai.submission.grade');
+            ->middleware('throttle:60,1')->name('ai.submission.grade');
         Route::post('/assignments/{assignment}/ai-grade-bulk', [AiController::class, 'bulkGradeSubmissions'])
-            ->middleware('throttle:6,1')->name('ai.assignment.gradeBulk');
+            ->middleware('throttle:90,1')->name('ai.assignment.gradeBulk');
         Route::post('/submissions/{submission}/ai-grade-essays', [AiController::class, 'suggestEssayGrades'])
-            ->middleware('throttle:20,1')->name('ai.quiz.gradeEssays');
+            ->middleware('throttle:60,1')->name('ai.quiz.gradeEssays');
         Route::post('/assignments/{assignment}/ai-grade-essays-bulk', [AiController::class, 'bulkGradeEssays'])
-            ->middleware('throttle:6,1')->name('ai.quiz.gradeEssaysBulk');
+            ->middleware('throttle:90,1')->name('ai.quiz.gradeEssaysBulk');
 
         // Analitik
         Route::get('/courses/{course}/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');

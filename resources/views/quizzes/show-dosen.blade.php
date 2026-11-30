@@ -9,11 +9,12 @@
     <div class="d-flex align-items-center gap-2 flex-wrap">
         <a href="{{ route('quizzes.questions', $assignment) }}" class="btn btn-primary"><i class="ti ti-list-check me-1"></i>Kelola Soal</a>
         @if (! $assignment->course->isCompleted() && $pendingEssayCount > 0 && ($aiEnabled ?? false))
-            <form method="POST" action="{{ route('ai.quiz.gradeEssaysBulk', $assignment) }}"
-                  data-confirm="Nilai otomatis jawaban esai untuk {{ $pendingEssayCount }} peserta menggunakan AI?">
-                @csrf
-                <button class="btn" data-loading="Menilai esai…"><i class="ti ti-sparkles me-1 text-primary"></i>Nilai Esai AI ({{ $pendingEssayCount }})</button>
-            </form>
+            <button type="button" class="btn"
+                    data-ai-bulk-url="{{ route('ai.quiz.gradeEssaysBulk', $assignment) }}"
+                    data-ai-bulk-total="{{ $pendingEssayCount }}"
+                    data-ai-bulk-confirm="Nilai otomatis jawaban esai untuk {{ $pendingEssayCount }} peserta secara bertahap menggunakan AI?">
+                <i class="ti ti-sparkles me-1 text-primary"></i>Nilai Esai AI ({{ $pendingEssayCount }})
+            </button>
         @endif
         <div class="dropdown">
             <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-label="Opsi kuis lainnya">
@@ -33,6 +34,19 @@
 
 @section('content')
 @include('courses._subnav', ['course' => $assignment->course])
+
+<div id="ai-bulk-panel" class="card mb-3 d-none" aria-live="polite">
+    <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+            <span id="ai-bulk-spinner" class="spinner-border spinner-border-sm text-primary" role="status"></span>
+            <strong id="ai-bulk-title">Menilai esai kuis dengan AI…</strong>
+            <span id="ai-bulk-counter" class="badge bg-blue-lt num ms-auto">0 / 0</span>
+            <button type="button" id="ai-bulk-stop" class="btn btn-sm">Hentikan</button>
+        </div>
+        <div class="progress mb-2" style="height:6px"><div id="ai-bulk-bar" class="progress-bar bg-primary" style="width:0%"></div></div>
+        <div id="ai-bulk-detail" class="small text-secondary">Mempersiapkan antrean penilaian…</div>
+    </div>
+</div>
 <div class="row g-3">
     <div class="col-md-4">
         <div class="card"><div class="card-body">

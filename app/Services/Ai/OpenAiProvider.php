@@ -66,12 +66,12 @@ class OpenAiProvider implements AiProvider
         $response = null;
         for ($attempt = 0; $attempt < 2; $attempt++) {
             if ($attempt > 0) {
-                sleep((int) config('services.openai.retry_sleep_seconds', 4));
+                sleep((int) config('services.openai.retry_sleep_seconds', 2));
             }
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer '.$this->key,
                 'content-type' => 'application/json',
-            ])->timeout(60)->post($this->baseUrl.'/v1/chat/completions', [
+            ])->connectTimeout(8)->timeout(25)->post($this->baseUrl.'/v1/chat/completions', [
                 'model' => $this->model,
                 'max_tokens' => $maxTokens,
                 'messages' => [
