@@ -149,7 +149,7 @@
                                     <span class="badge bg-secondary-lt">Belum kumpul</span>
                                 @endif
                             </td>
-                            <td>{!! $sub && $sub->isGraded() ? '<span class="fw-bold">'.\App\Support\Grades::num($sub->score).'</span>' : '<span class="text-secondary">—</span>' !!}</td>
+                            <td>{!! $sub && $sub->isGraded() ? '<span class="badge bg-'.\App\Support\Grades::scoreColor($sub->score, (float) $assignment->max_score).'-lt num">'.\App\Support\Grades::num($sub->score).'</span>' : '<span class="text-secondary">—</span>' !!}</td>
                             <td class="text-end">
                                 <div class="btn-list justify-content-end">
                                     @if ($sub?->hasFiles())
@@ -228,7 +228,7 @@
                             <td data-primary><div><div class="fw-semibold">{{ $sub->student->name }}</div><div class="small text-secondary">{{ $sub->student->nim_nip }}</div></div></td>
                             <td data-label="Status"><span class="badge bg-{{ $sub->isLate() ? 'red' : 'green' }}-lt">{{ $sub->isLate() ? 'Terlambat' : 'Tepat waktu' }}</span></td>
                             <td data-label="Waktu" class="text-secondary small">{{ $sub->submitted_at?->translatedFormat('d M H:i') }}</td>
-                            <td data-label="Nilai">{!! $sub->isGraded() ? '<span class="fw-bold num">'.\App\Support\Grades::num($sub->score).'</span>' : '<span class="text-secondary">—</span>' !!}</td>
+                            <td data-label="Nilai">{!! $sub->isGraded() ? '<span class="badge bg-'.\App\Support\Grades::scoreColor($sub->score, (float) $assignment->max_score).'-lt num">'.\App\Support\Grades::num($sub->score).'</span>' : '<span class="text-secondary">—</span>' !!}</td>
                             <td data-actions class="text-end">
                                 <div class="btn-list justify-content-end">
                                     @if ($sub->hasFiles())

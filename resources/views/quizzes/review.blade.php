@@ -13,7 +13,7 @@
             <div class="card-body d-flex align-items-center flex-wrap gap-2">
                 <div class="responsive-item-main">
                     <div class="text-secondary">{{ $isDosen ? 'Peserta: '.$submission->student->name : 'Hasil Anda' }}</div>
-                    <div class="h1 mb-0">
+                    <div class="h1 mb-0 num {{ is_null($submission->score) ? '' : 'score-text-'.\App\Support\Grades::scoreColor($submission->score, (float) $assignment->max_score) }}">
                         {{ is_null($submission->score) ? '—' : \App\Support\Grades::num($submission->score) }}
                         <small class="text-secondary fs-4">/ {{ $assignment->max_score }}</small>
                     </div>

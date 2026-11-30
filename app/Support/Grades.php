@@ -87,6 +87,30 @@ class Grades
         return rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
     }
 
+    /**
+     * Warna indikator nilai (merah 0-55, kuning 56-75, hijau 76-100).
+     * Otomatis diskalakan proporsional bila maxScore != 100.
+     */
+    public static function scoreColor(int|float|string|null $score, float $maxScore = 100.0): string
+    {
+        if ($score === null || $score === '') {
+            return 'secondary';
+        }
+
+        $val = (float) $score;
+        $pct = ($maxScore > 0.0 && $maxScore !== 100.0) ? ($val / $maxScore * 100.0) : $val;
+
+        if ($pct < 56.0) {
+            return 'red';
+        }
+
+        if ($pct < 76.0) {
+            return 'yellow';
+        }
+
+        return 'green';
+    }
+
     /** Warna badge Tabler berdasarkan huruf awal. */
     public static function color(string $letter): string
     {

@@ -168,7 +168,7 @@
                             </div>
                         </div>
                         @if ($submission->isGraded())
-                            <span class="badge bg-green-lt" title="Nilai tersimpan">{{ \App\Support\Grades::num($submission->score) }}</span>
+                            <span class="badge bg-{{ \App\Support\Grades::scoreColor($submission->score, (float) $assignment->max_score) }}-lt num" title="Nilai tersimpan">{{ \App\Support\Grades::num($submission->score) }}</span>
                         @endif
                     </div>
                     <div class="mt-2 small">

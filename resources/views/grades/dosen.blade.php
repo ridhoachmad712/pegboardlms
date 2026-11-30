@@ -46,9 +46,12 @@
     <div class="card-header d-flex flex-wrap align-items-center gap-2">
         <h3 class="card-title mb-0">Rekap Nilai</h3>
         <div class="ms-md-auto d-flex flex-wrap gap-1">
-            <span class="badge bg-blue-lt rounded-pill">Rata-rata {{ $summary['avg'] }}</span>
-            <span class="badge bg-green-lt rounded-pill">Tertinggi {{ $summary['max'] }}</span>
-            <span class="badge bg-secondary-lt rounded-pill">Terendah {{ $summary['min'] }}</span>
+            @php($avgColor = is_numeric($summary['avg']) ? \App\Support\Grades::scoreColor($summary['avg']) : 'blue')
+            @php($maxColor = is_numeric($summary['max']) ? \App\Support\Grades::scoreColor($summary['max']) : 'green')
+            @php($minColor = is_numeric($summary['min']) ? \App\Support\Grades::scoreColor($summary['min']) : 'secondary')
+            <span class="badge bg-{{ $avgColor }}-lt rounded-pill num">Rata-rata {{ $summary['avg'] }}</span>
+            <span class="badge bg-{{ $maxColor }}-lt rounded-pill num">Tertinggi {{ $summary['max'] }}</span>
+            <span class="badge bg-{{ $minColor }}-lt rounded-pill num">Terendah {{ $summary['min'] }}</span>
         </div>
     </div>
     @if ($components->isEmpty())
@@ -96,7 +99,13 @@
                                     @php($isAuto = in_array($c->id, $autoComponentIds ?? []))
                                     @php($isOverride = $row['overrides'][$c->id] ?? false)
                                     @if ($course->isCompleted())
-                                        <td class="text-center">{{ is_null($val) ? '—' : \App\Support\Grades::num($val) }}</td>
+                                        <td class="text-center">
+                                            @if (is_null($val))
+                                                <span class="text-secondary">—</span>
+                                            @else
+                                                <span class="badge bg-{{ \App\Support\Grades::scoreColor($val) }}-lt num">{{ \App\Support\Grades::num($val) }}</span>
+                                            @endif
+                                        </td>
                                     @elseif ($isAuto)
                                         {{-- Otomatis: kosong = pakai hitungan (placeholder), isi = override manual --}}
                                         <td class="text-center" style="min-width:92px">
@@ -115,8 +124,9 @@
                                         </td>
                                     @endif
                                 @endforeach
-                                <td class="text-center fw-bold">{{ $row['final'] }}</td>
-                                <td class="text-center"><span class="badge bg-{{ \App\Support\Grades::color($row['letter']) }}-lt">{{ $row['letter'] }}</span></td>
+                                @php($finalColor = \App\Support\Grades::scoreColor(is_numeric($row['final']) ? $row['final'] : null))
+                                <td class="text-center"><span class="badge bg-{{ $finalColor }}-lt num fw-bold">{{ $row['final'] }}</span></td>
+                                <td class="text-center"><span class="badge bg-{{ $finalColor }}-lt">{{ $row['letter'] }}</span></td>
                             </tr>
                         @endforeach
                     </tbody>

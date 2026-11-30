@@ -15,11 +15,13 @@
             <div class="card mb-3">
                 <div class="card-body">
                     <div class="text-secondary small">{{ $allGraded ? 'Nilai akhir' : 'Progres penilaian' }}</div>
+                    @php($finalVal = $row['final'] ?? 0)
+                    @php($finalColor = \App\Support\Grades::scoreColor($finalVal))
                     <div class="d-flex align-items-end gap-3 mt-1">
-                        <div class="h1 display-6 mb-0">{{ \App\Support\Grades::num($row['final'] ?? 0) }}</div>
+                        <div class="h1 display-6 mb-0 num score-text-{{ $finalColor }}">{{ \App\Support\Grades::num($finalVal) }}</div>
                         @if($allGraded)
                             @php($letter = $row['letter'] ?? '-')
-                            <span class="badge bg-{{ \App\Support\Grades::color($letter) }}-lt fs-3 mb-2">{{ $letter }}</span>
+                            <span class="badge bg-{{ $finalColor }}-lt fs-3 mb-2">{{ $letter }}</span>
                         @else
                             <span class="text-secondary mb-2">sementara</span>
                         @endif
@@ -36,7 +38,15 @@
                         <div class="list-group-item d-flex align-items-center gap-3">
                             <span class="avatar avatar-sm bg-primary-lt"><i class="ti ti-clipboard-check"></i></span>
                             <div class="min-w-0 flex-fill"><div class="fw-semibold line-clamp-2">{{ $c->name }}</div><div class="small text-secondary">Bobot {{ $c->weight }}%</div></div>
-                            <div class="text-end"><div class="fw-bold fs-3">{{ is_null($score) ? '—' : \App\Support\Grades::num($score) }}</div><div class="small text-secondary">{{ is_null($score) ? 'Belum dinilai' : 'Kontribusi '.round($score * $c->weight / 100, 2) }}</div></div>
+                            <div class="text-end">
+                                @if (is_null($score))
+                                    <div class="fw-bold fs-3">—</div>
+                                    <div class="small text-secondary">Belum dinilai</div>
+                                @else
+                                    <div><span class="badge bg-{{ \App\Support\Grades::scoreColor($score) }}-lt fs-4 num">{{ \App\Support\Grades::num($score) }}</span></div>
+                                    <div class="small text-secondary mt-1">Kontribusi {{ round($score * $c->weight / 100, 2) }}</div>
+                                @endif
+                            </div>
                         </div>
                     @endforeach
                 </div>
@@ -49,7 +59,13 @@
                                 <tr>
                                     <td>{{ $c->name }}<div class="small text-secondary">{{ \App\Models\GradeComponent::TYPES[$c->type] ?? ucfirst($c->type) }}</div></td>
                                     <td class="text-center">{{ $c->weight }}%</td>
-                                    <td class="text-center">{{ is_null($score) ? '—' : \App\Support\Grades::num($score) }}</td>
+                                    <td class="text-center">
+                                        @if (is_null($score))
+                                            <span class="text-secondary">—</span>
+                                        @else
+                                            <span class="badge bg-{{ \App\Support\Grades::scoreColor($score) }}-lt num">{{ \App\Support\Grades::num($score) }}</span>
+                                        @endif
+                                    </td>
                                     <td class="text-center text-secondary">{{ is_null($score) ? '—' : round($score * $c->weight / 100, 2) }}</td>
                                 </tr>
                             @endforeach

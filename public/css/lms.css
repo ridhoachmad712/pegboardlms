@@ -504,6 +504,10 @@ a.v3-kpi:hover { box-shadow: var(--lms-shadow-md); border-color: var(--lms-borde
 .bg-orange-lt, .bg-yellow-lt { background-color: var(--v3-amber-soft) !important; color: #b78516 !important; }
 [data-bs-theme="dark"] .bg-orange-lt, [data-bs-theme="dark"] .bg-yellow-lt { color: var(--v3-amber) !important; }
 .bg-red-lt { background-color: var(--v3-coral-soft) !important; color: var(--v3-coral) !important; }
+.score-text-red { color: var(--v3-coral) !important; }
+.score-text-yellow { color: #b78516 !important; }
+[data-bs-theme="dark"] .score-text-yellow { color: var(--v3-amber) !important; }
+.score-text-green { color: var(--v3-green) !important; }
 
 .progress {
     background-color: var(--v3-track) !important;

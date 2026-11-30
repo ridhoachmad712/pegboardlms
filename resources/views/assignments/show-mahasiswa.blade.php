@@ -21,7 +21,7 @@
 </div>
 
 @php($pageStatus = $submission?->isGraded() ? 'graded' : ($submission?->submitted_at ? ($submission->isLate() ? 'late' : 'submitted') : ($assignment->isPastDeadline() ? 'overdue' : 'not_started')))
-<div class="d-flex align-items-center gap-2 mb-3"><span class="text-secondary small">Status:</span><x-learning-status :status="$pageStatus" :score="$submission?->score" /></div>
+<div class="d-flex align-items-center gap-2 mb-3"><span class="text-secondary small">Status:</span><x-learning-status :status="$pageStatus" :score="$submission?->score" :max-score="$assignment->max_score" /></div>
 
 <div class="row row-cards">
     <div class="col-lg-7 order-lg-1">
@@ -182,7 +182,7 @@
                     @endif
                     <hr>
                     <div class="mb-2"><span class="text-secondary">Nilai</span>
-                        <div class="h1 mb-0">{{ \App\Support\Grades::num($submission->score) }} <small class="text-secondary fs-4">/ {{ $assignment->max_score }}</small></div>
+                        <div class="h1 mb-0 num score-text-{{ \App\Support\Grades::scoreColor($submission->score, (float) $assignment->max_score) }}">{{ \App\Support\Grades::num($submission->score) }} <small class="text-secondary fs-4">/ {{ $assignment->max_score }}</small></div>
                     </div>
                     @if ($submission->feedback)
                         <div class="mt-2"><span class="text-secondary">Feedback dosen</span>

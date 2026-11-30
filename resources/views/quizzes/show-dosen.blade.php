@@ -64,7 +64,7 @@
                                             <span class="badge bg-yellow-lt">Sedang mengerjakan</span>
                                         @endif
                                     </td>
-                                    <td data-label="Nilai">{!! is_null($sub->score) ? '<span class="text-secondary">Menunggu nilai esai</span>' : '<span class="fw-bold num">'.\App\Support\Grades::num($sub->score).'</span>' !!}</td>
+                                    <td data-label="Nilai">{!! is_null($sub->score) ? '<span class="text-secondary">Menunggu nilai esai</span>' : '<span class="badge bg-'.\App\Support\Grades::scoreColor($sub->score, (float) $assignment->max_score).'-lt num">'.\App\Support\Grades::num($sub->score).'</span>' !!}</td>
                                     <td data-actions class="text-end">
                                         @if ($sub->submitted_at)
                                             <a href="{{ route('quizzes.review', $sub) }}" class="btn btn-sm">Periksa</a>

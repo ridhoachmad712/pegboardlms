@@ -124,7 +124,13 @@
                                 <tr>
                                     <td>{{ $a->title }}<div class="small text-secondary text-capitalize">{{ $a->type }}</div></td>
                                     <td class="text-center">{{ $a->submissions_count }}/{{ $totalStudents }}</td>
-                                    <td class="text-center">{{ is_null($a->avg_score) ? '—' : \App\Support\Grades::num($a->avg_score) }}</td>
+                                    <td class="text-center">
+                                        @if (is_null($a->avg_score))
+                                            <span class="text-secondary">—</span>
+                                        @else
+                                            <span class="badge bg-{{ \App\Support\Grades::scoreColor($a->avg_score, (float) $a->max_score) }}-lt num">{{ \App\Support\Grades::num($a->avg_score) }}</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -191,10 +197,18 @@
                             <td>{{ $i + 1 }}</td>
                             <td>{{ $row['student']->name }}<div class="small text-secondary">{{ $row['student']->nim_nip }}</div></td>
                             @foreach ($components as $comp)
-                                <td class="text-center">{{ is_null($row['components'][$comp->id]) ? '—' : \App\Support\Grades::num($row['components'][$comp->id]) }}</td>
+                                @php($compVal = $row['components'][$comp->id])
+                                <td class="text-center">
+                                    @if (is_null($compVal))
+                                        <span class="text-secondary">—</span>
+                                    @else
+                                        <span class="badge bg-{{ \App\Support\Grades::scoreColor($compVal) }}-lt num">{{ \App\Support\Grades::num($compVal) }}</span>
+                                    @endif
+                                </td>
                             @endforeach
-                            <td class="text-center fw-bold">{{ $row['final'] }}</td>
-                            <td class="text-center"><span class="badge bg-{{ \App\Support\Grades::color($row['letter']) }}-lt">{{ $row['letter'] }}</span></td>
+                            @php($finalColor = \App\Support\Grades::scoreColor(is_numeric($row['final']) ? $row['final'] : null))
+                            <td class="text-center"><span class="badge bg-{{ $finalColor }}-lt num fw-bold">{{ $row['final'] }}</span></td>
+                            <td class="text-center"><span class="badge bg-{{ $finalColor }}-lt">{{ $row['letter'] }}</span></td>
                         </tr>
                     @endforeach
                 </tbody>

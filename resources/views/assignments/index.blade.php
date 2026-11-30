@@ -56,7 +56,7 @@
                                             <div class="d-flex align-items-start gap-1"><span class="fw-bold line-clamp-2">{{ $a->title }}</span>@if($a->isGroup())<i class="ti ti-users text-secondary flex-shrink-0 mt-1" title="Tugas kelompok" aria-label="Tugas kelompok"></i>@endif</div>
                                             <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
                                                 <span class="badge bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt">{{ $a->isExternalQuiz() ? 'Kuis eksternal' : ($a->isQuiz() ? 'Kuis' : 'Tugas') }}</span>
-                                                <x-learning-status :status="$learningStatus" :score="$sub?->score" />
+                                                <x-learning-status :status="$learningStatus" :score="$sub?->score" :max-score="$a->max_score" />
                                             </div>
                                             <div class="text-secondary small mt-1">
                                                 @if ($a->deadline)
@@ -104,7 +104,7 @@
                                         <span class="text-secondary small"><i class="ti ti-users me-1"></i>{{ $a->submissions_count }} {{ $a->isExternalQuiz() ? 'nilai diinput' : 'pengumpulan' }}</span>
                                     @else
                                         @php($learningStatus = $sub?->isGraded() ? 'graded' : ($sub?->submitted_at ? ($sub->isLate() ? 'late' : 'submitted') : ($a->isPastDeadline() ? 'overdue' : 'not_started')))
-                                        <x-learning-status :status="$learningStatus" :score="$sub?->score" />
+                                        <x-learning-status :status="$learningStatus" :score="$sub?->score" :max-score="$a->max_score" />
                                     @endif
                                 </div>
                             </div>
