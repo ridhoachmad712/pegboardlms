@@ -500,11 +500,12 @@ class AiGradingTest extends TestCase
             ->assertOk()
             ->assertJsonPath('score', 60);
 
-        // 2. Tepat waktu & benar-benar tidak relevan -> boleh di bawah 60 (mis. 25)
+        // 2. Meski AI menandai relevant=false dan memberi 25, nilai tetap dikunci minimal 60 dengan catatan untuk dosen
         $this->bindFakeAi(fn () => json_encode(['relevant' => false, 'score' => 25, 'feedback' => 'Berkas tidak sesuai mata kuliah.']));
-        $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $subOntime))
+        $respIrrel = $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $subOntime))
             ->assertOk()
-            ->assertJsonPath('score', 25);
+            ->assertJsonPath('score', 60);
+        $this->assertStringContainsString('Catatan untuk dosen', (string) $respIrrel->json('feedback'));
 
         // 3. Terlambat & relevan dengan nilai AI 96 -> otomatis dibatasi maksimal 85
         $this->bindFakeAi(fn () => json_encode(['relevant' => true, 'score' => 96, 'feedback' => 'Isi sangat baik, namun terlambat.']));
@@ -533,5 +534,20 @@ class AiGradingTest extends TestCase
         $this->assertEquals(85.0, round(array_sum($rubric), 2));
         $this->assertLessThanOrEqual(60.0, $rubric[$c1->id]);
         $this->assertLessThanOrEqual(40.0, $rubric[$c2->id]);
+
+        // 6. Tepat waktu dengan rubrik rendah (15 + 10 = 25) -> dinormalisasi naik ke total 60
+        $this->bindFakeAi(fn () => json_encode([
+            'relevant' => false,
+            'rubric' => [(string) $c1->id => 15, (string) $c2->id => 10],
+            'feedback' => 'Jawaban sangat singkat.',
+        ]));
+        $respLow = $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $subOntime))
+            ->assertOk()
+            ->assertJsonPath('score', 60);
+        $rubricLow = $respLow->json('rubric');
+        $this->assertEquals(60.0, round(array_sum($rubricLow), 2));
+        $this->assertLessThanOrEqual(60.0, $rubricLow[$c1->id]);
+        $this->assertLessThanOrEqual(40.0, $rubricLow[$c2->id]);
+        $this->assertStringContainsString('Catatan untuk dosen', (string) $respLow->json('feedback'));
     }
 }
