@@ -47,57 +47,91 @@ class GeminiProvider implements AiProvider
         return ! empty($this->key);
     }
 
-    public function complete(string $system, string $prompt, int $maxTokens): string
+    public function complete(string $system, string $prompt, int $maxTokens, array $attachments = []): string
     {
         if (! $this->isConfigured()) {
             throw new RuntimeException('API key Gemini belum dikonfigurasi.');
         }
 
+        $userParts = [];
+        foreach ($attachments as $att) {
+            if (! empty($att['mime_type']) && ! empty($att['data'])) {
+                $userParts[] = [
+                    'inline_data' => [
+                        'mime_type' => $att['mime_type'],
+                        'data' => $att['data'],
+                    ],
+                ];
+            }
+        }
+        $userParts[] = ['text' => $prompt];
+
         $candidates = array_values(array_unique(array_merge([$this->model], self::FALLBACK_MODELS)));
+        $retrySleep = (int) config('services.gemini.retry_sleep_seconds', 5);
         $lastError = null;
 
-        foreach ($candidates as $idx => $model) {
-            $url = $this->baseUrl.'/v1beta/models/'.$model.':generateContent';
-
-            $response = Http::withHeaders(['content-type' => 'application/json'])
-                ->timeout(35)
-                ->post($url.'?key='.urlencode($this->key), [
-                    'systemInstruction' => ['parts' => [['text' => $system]]],
-                    'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-                    'generationConfig' => $this->buildGenerationConfig($model, $maxTokens),
-                ]);
-
-            if ($response->failed()) {
-                $status = $response->status();
-                $msg = $response->json('error.message') ?? $response->body();
-                $lastError = 'Gemini error ('.$status.'): '.$msg;
-
-                // Bila model sedang sibuk (503) atau tidak tersedia untuk key baru (404), coba model cadangan berikutnya.
-                if (in_array($status, [404, 503], true) && $idx < count($candidates) - 1) {
-                    continue;
-                }
-
-                throw new RuntimeException($lastError);
+        // Maksimal 2 putaran: putaran 1 merotasi model cadangan (kuota RPM per model terpisah),
+        // putaran 2 memberi jeda singkat bila seluruh model kena batas per menit (429) bersamaan.
+        for ($pass = 0; $pass < 2; $pass++) {
+            if ($pass > 0 && $retrySleep > 0) {
+                sleep($retrySleep);
             }
 
-            $text = collect($response->json('candidates.0.content.parts', []))
-                ->reject(fn ($part) => is_array($part) && ! empty($part['thought']))
-                ->pluck('text')
-                ->filter(fn ($t) => is_string($t) && $t !== '')
-                ->implode("\n");
+            $allRateLimited = true;
 
-            if (trim($text) === '') {
-                $reason = $response->json('candidates.0.finishReason')
-                    ?? $response->json('promptFeedback.blockReason')
-                    ?? 'respons kosong';
-                $lastError = 'Gemini tidak mengembalikan teks ('.$reason.').';
-                if ($idx < count($candidates) - 1) {
-                    continue;
+            foreach ($candidates as $idx => $model) {
+                $url = $this->baseUrl.'/v1beta/models/'.$model.':generateContent';
+
+                $response = Http::withHeaders(['content-type' => 'application/json'])
+                    ->timeout(45)
+                    ->post($url.'?key='.urlencode($this->key), [
+                        'systemInstruction' => ['parts' => [['text' => $system]]],
+                        'contents' => [['role' => 'user', 'parts' => $userParts]],
+                        'generationConfig' => $this->buildGenerationConfig($model, $maxTokens),
+                    ]);
+
+                if ($response->failed()) {
+                    $status = $response->status();
+                    $msg = $response->json('error.message') ?? $response->body();
+                    $lastError = 'Gemini error ('.$status.'): '.$msg;
+
+                    if ($status !== 429) {
+                        $allRateLimited = false;
+                    }
+
+                    // Bila model kena limit per menit (429), sedang sibuk (503), atau pensiun (404), coba model berikutnya.
+                    if (in_array($status, [404, 429, 503], true) && ($idx < count($candidates) - 1 || ($status === 429 && $pass === 0))) {
+                        continue;
+                    }
+
+                    throw new RuntimeException($lastError);
                 }
-                throw new RuntimeException($lastError);
+
+                $allRateLimited = false;
+
+                $text = collect($response->json('candidates.0.content.parts', []))
+                    ->reject(fn ($part) => is_array($part) && ! empty($part['thought']))
+                    ->pluck('text')
+                    ->filter(fn ($t) => is_string($t) && $t !== '')
+                    ->implode("\n");
+
+                if (trim($text) === '') {
+                    $reason = $response->json('candidates.0.finishReason')
+                        ?? $response->json('promptFeedback.blockReason')
+                        ?? 'respons kosong';
+                    $lastError = 'Gemini tidak mengembalikan teks ('.$reason.').';
+                    if ($idx < count($candidates) - 1) {
+                        continue;
+                    }
+                    throw new RuntimeException($lastError);
+                }
+
+                return $text;
             }
 
-            return $text;
+            if (! $allRateLimited) {
+                break;
+            }
         }
 
         throw new RuntimeException($lastError ?? 'Gagal menghubungi layanan Gemini.');

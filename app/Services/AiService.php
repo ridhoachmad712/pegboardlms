@@ -161,8 +161,12 @@ class AiService
         }
 
         $parts[] = "<jawaban_mahasiswa>\n".$this->clip($ctx['submission_text'], 30000)."\n</jawaban_mahasiswa>";
+        $attachments = is_array($ctx['attachments'] ?? null) ? $ctx['attachments'] : [];
+        if (! empty($attachments)) {
+            $parts[] = 'Periksa juga seluruh lampiran visual/dokumen (gambar atau halaman PDF) yang disertakan bersama permintaan ini sebagai bagian dari jawaban mahasiswa.';
+        }
 
-        $raw = $this->provider->complete($system, implode("\n\n", $parts), 1800);
+        $raw = $this->provider->complete($system, implode("\n\n", $parts), 1800, $attachments);
         $data = $this->parseJsonObject($raw, 'Gagal mengurai JSON hasil penilaian dari AI.');
 
         $feedback = trim((string) ($data['feedback'] ?? ''));

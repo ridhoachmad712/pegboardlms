@@ -10,14 +10,31 @@ use Throwable;
 use ZipArchive;
 
 /**
- * Ekstraksi teks dari berkas tugas/instruksi (PDF, DOCX, PPTX, XLSX, TXT, CSV)
- * untuk keperluan penilaian berbantuan AI.
+ * Ekstraksi isi berkas tugas/instruksi (PDF digital & hasil scan, DOCX, PPTX, XLSX,
+ * TXT/CSV, gambar JPG/PNG, serta arsip ZIP) untuk penilaian berbantuan AI.
  */
 class DocumentTextExtractor
 {
+    /** Batas ukuran berkas tunggal untuk pengiriman multimodal Base64 (12 MB). */
+    public const MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024;
+
+    /** Batas jumlah lampiran visual (gambar / PDF scan) per pengumpulan. */
+    public const MAX_ATTACHMENTS = 4;
+
+    private const IMAGE_MIMES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+    ];
+
+    private const TEXT_EXTENSIONS = [
+        'txt', 'csv', 'md', 'json', 'xml', 'sql', 'py', 'php', 'js', 'ts', 'html', 'css', 'java', 'c', 'cpp',
+    ];
+
     /**
      * Ekstrak teks dari sebuah path pada disk local.
-     * Mengembalikan null bila format tidak didukung atau gagal dibaca.
+     * Mengembalikan null bila format hanya berupa visual/gambar atau gagal dibaca sebagai teks.
      */
     public static function fromLocalDisk(?string $relativePath, ?string $originalName = null): ?string
     {
@@ -37,32 +54,24 @@ class DocumentTextExtractor
 
         $ext = strtolower(pathinfo($originalName ?: $relativePath, PATHINFO_EXTENSION));
 
-        try {
-            $text = match ($ext) {
-                'pdf' => self::extractPdf($fullPath),
-                'docx' => self::extractDocx($fullPath),
-                'pptx' => self::extractPptx($fullPath),
-                'xlsx' => self::extractXlsx($fullPath),
-                'txt', 'csv', 'md' => self::extractPlainText($fullPath),
-                default => null,
-            };
-        } catch (Throwable) {
-            return null;
-        }
-
-        $text = trim((string) $text);
-
-        return $text !== '' ? $text : null;
+        return self::extractTextFromFile($fullPath, $ext);
     }
 
     /**
-     * Kumpulkan seluruh isi jawaban mahasiswa (teks langsung + berkas slot 1 & 2).
+     * Kumpulkan seluruh isi jawaban mahasiswa: teks langsung, teks dokumen, isi ZIP,
+     * serta lampiran visual (gambar JPG/PNG & PDF hasil scan/minim teks) untuk AI Vision.
      *
-     * @return array{text: string, sources: list<string>, unreadable: list<string>}
+     * @return array{
+     *   text: string,
+     *   attachments: list<array{mime_type: string, data: string, filename: string, label: string}>,
+     *   sources: list<string>,
+     *   unreadable: list<string>
+     * }
      */
     public static function extractSubmission(Submission $submission): array
     {
         $parts = [];
+        $attachments = [];
         $sources = [];
         $unreadable = [];
 
@@ -71,21 +80,81 @@ class DocumentTextExtractor
             $sources[] = 'Jawaban teks';
         }
 
-        foreach ($submission->filePaths() as $slot => $path) {
-            $ext = strtoupper(pathinfo($path, PATHINFO_EXTENSION) ?: 'BERKAS');
-            $label = "Berkas {$slot} ({$ext})";
-            $extracted = self::fromLocalDisk($path);
+        $disk = Storage::disk('local');
 
+        foreach ($submission->filePaths() as $slot => $path) {
+            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $extUpper = strtoupper($ext ?: 'BERKAS');
+            $label = "Berkas {$slot} ({$extUpper})";
+
+            if (! $disk->exists($path) || ! is_file($fullPath = $disk->path($path))) {
+                $unreadable[] = "{$label} [berkas tidak ditemukan]";
+
+                continue;
+            }
+
+            $filename = basename($path);
+
+            // 1. Gambar (JPG/PNG/WEBP) -> kirim langsung ke AI Vision
+            if (isset(self::IMAGE_MIMES[$ext])) {
+                if (self::appendAttachment($attachments, $fullPath, self::IMAGE_MIMES[$ext], $filename, $label, $unreadable)) {
+                    $parts[] = "=== {$label} ===\n[Gambar jawaban mahasiswa dilampirkan secara visual untuk diperiksa AI]";
+                    $sources[] = $label;
+                }
+
+                continue;
+            }
+
+            // 2. PDF -> ekstrak teks digital terlebih dahulu; bila hasil scan / minim teks (< 40 huruf), lampirkan PDF asli ke AI Vision
+            if ($ext === 'pdf') {
+                $pdfText = self::extractTextFromFile($fullPath, 'pdf');
+                $alphaLen = mb_strlen((string) preg_replace('/\s+/u', '', (string) $pdfText));
+
+                if ($pdfText !== null && $alphaLen >= 40) {
+                    $parts[] = "=== {$label} ===\n".$pdfText;
+                    $sources[] = $label;
+                } elseif (self::appendAttachment($attachments, $fullPath, 'application/pdf', $filename, $label, $unreadable)) {
+                    $note = $pdfText ? "\nCuplikan teks terbaca:\n".$pdfText : '';
+                    $parts[] = "=== {$label} ===\n[Dokumen PDF (hasil pindaian/gambar/tabel) dilampirkan secara visual untuk dibaca langsung oleh AI]{$note}";
+                    $sources[] = $label;
+                }
+
+                continue;
+            }
+
+            // 3. Arsip ZIP -> ekstrak berkas dokumen/kode/gambar di dalamnya secara aman
+            if ($ext === 'zip') {
+                $zipResult = self::extractZipBundle($fullPath, $label, $attachments);
+                if ($zipResult['text'] !== '' || $zipResult['attached'] > 0) {
+                    if ($zipResult['text'] !== '') {
+                        $parts[] = "=== {$label} ===\n".$zipResult['text'];
+                    } else {
+                        $parts[] = "=== {$label} ===\n[Berisi {$zipResult['attached']} lampiran visual dari dalam ZIP]";
+                    }
+                    $sources[] = $label;
+                } else {
+                    $unreadable[] = "{$label} [isi ZIP tidak memuat dokumen/gambar yang didukung]";
+                }
+
+                continue;
+            }
+
+            // 4. Dokumen teks & Office modern/lawas
+            $extracted = self::extractTextFromFile($fullPath, $ext);
             if ($extracted !== null) {
                 $parts[] = "=== {$label} ===\n".$extracted;
                 $sources[] = $label;
             } else {
-                $unreadable[] = $label;
+                $hint = in_array($ext, ['doc', 'ppt', 'xls'], true)
+                    ? 'format Office lawas 97-2003 tanpa teks terbaca, gunakan DOCX/PPTX/XLSX atau PDF'
+                    : 'tidak memiliki teks yang dapat dibaca otomatis';
+                $unreadable[] = "{$label} [{$hint}]";
             }
         }
 
         return [
             'text' => implode("\n\n", $parts),
+            'attachments' => $attachments,
             'sources' => $sources,
             'unreadable' => $unreadable,
         ];
@@ -99,6 +168,178 @@ class DocumentTextExtractor
         }
 
         return self::fromLocalDisk($assignment->instruction_file_path, $assignment->instruction_file_name);
+    }
+
+    private static function extractTextFromFile(string $fullPath, string $ext): ?string
+    {
+        try {
+            $text = match (true) {
+                $ext === 'pdf' => self::extractPdf($fullPath),
+                $ext === 'docx' => self::extractDocx($fullPath),
+                $ext === 'pptx' => self::extractPptx($fullPath),
+                $ext === 'xlsx' => self::extractXlsx($fullPath),
+                $ext === 'doc' => self::extractLegacyDoc($fullPath),
+                in_array($ext, self::TEXT_EXTENSIONS, true) => self::extractPlainText($fullPath),
+                default => null,
+            };
+        } catch (Throwable) {
+            return null;
+        }
+
+        $text = trim((string) $text);
+
+        return $text !== '' ? $text : null;
+    }
+
+    /**
+     * @param  list<array{mime_type: string, data: string, filename: string, label: string}>  $attachments
+     * @param  list<string>  $unreadable
+     */
+    private static function appendAttachment(
+        array &$attachments,
+        string $fullPath,
+        string $mimeType,
+        string $filename,
+        string $label,
+        array &$unreadable,
+    ): bool {
+        if (count($attachments) >= self::MAX_ATTACHMENTS) {
+            $unreadable[] = "{$label} [melewati batas lampiran visual]";
+
+            return false;
+        }
+
+        $size = @filesize($fullPath);
+        if ($size === false || $size <= 0) {
+            $unreadable[] = "{$label} [berkas kosong]";
+
+            return false;
+        }
+
+        if ($size > self::MAX_ATTACHMENT_BYTES) {
+            $mb = round($size / 1048576, 1);
+            $unreadable[] = "{$label} [ukuran {$mb} MB melebihi batas baca AI 12 MB]";
+
+            return false;
+        }
+
+        $bytes = @file_get_contents($fullPath);
+        if ($bytes === false || $bytes === '') {
+            $unreadable[] = "{$label} [gagal membaca berkas]";
+
+            return false;
+        }
+
+        $attachments[] = [
+            'mime_type' => $mimeType,
+            'data' => base64_encode($bytes),
+            'filename' => $filename,
+            'label' => $label,
+        ];
+
+        return true;
+    }
+
+    /**
+     * Ekstrak isi arsip ZIP dengan perlindungan ukuran & jumlah entri.
+     *
+     * @param  list<array{mime_type: string, data: string, filename: string, label: string}>  $attachments
+     * @return array{text: string, attached: int}
+     */
+    private static function extractZipBundle(string $fullPath, string $zipLabel, array &$attachments): array
+    {
+        $zip = new ZipArchive;
+        if ($zip->open($fullPath) !== true) {
+            return ['text' => '', 'attached' => 0];
+        }
+
+        $chunks = [];
+        $attached = 0;
+        $processed = 0;
+        $maxEntryBytes = 5 * 1024 * 1024;
+
+        try {
+            for ($i = 0; $i < $zip->numFiles && $processed < 15; $i++) {
+                $stat = $zip->statIndex($i);
+                $name = $stat['name'] ?? '';
+                if ($name === '' || str_ends_with($name, '/')) {
+                    continue;
+                }
+                if (preg_match('#(^|/)(__MACOSX|\.git|node_modules|vendor)/|(^\.|\._)#i', $name)) {
+                    continue;
+                }
+                if (($stat['size'] ?? 0) <= 0 || ($stat['size'] ?? 0) > $maxEntryBytes) {
+                    continue;
+                }
+
+                $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+                $base = basename($name);
+
+                if (in_array($ext, self::TEXT_EXTENSIONS, true)) {
+                    $raw = $zip->getFromIndex($i);
+                    if (is_string($raw) && trim($raw) !== '') {
+                        if (! mb_check_encoding($raw, 'UTF-8')) {
+                            $raw = mb_convert_encoding($raw, 'UTF-8', 'ISO-8859-1');
+                        }
+                        $chunks[] = "[{$base}]\n".mb_substr(trim($raw), 0, 8000);
+                        $processed++;
+                    }
+
+                    continue;
+                }
+
+                if (in_array($ext, ['docx', 'pptx', 'xlsx', 'pdf', 'jpg', 'jpeg', 'png', 'webp'], true)) {
+                    $raw = $zip->getFromIndex($i);
+                    if (! is_string($raw) || $raw === '') {
+                        continue;
+                    }
+
+                    $tmp = tempnam(sys_get_temp_dir(), 'lmszip_');
+                    if ($tmp === false) {
+                        continue;
+                    }
+
+                    try {
+                        file_put_contents($tmp, $raw);
+                        if (isset(self::IMAGE_MIMES[$ext])) {
+                            $dummy = [];
+                            if (self::appendAttachment($attachments, $tmp, self::IMAGE_MIMES[$ext], $base, "{$zipLabel}: {$base}", $dummy)) {
+                                $attached++;
+                                $processed++;
+                            }
+                        } elseif ($ext === 'pdf') {
+                            $txt = self::extractTextFromFile($tmp, 'pdf');
+                            $alphaLen = mb_strlen((string) preg_replace('/\s+/u', '', (string) $txt));
+                            if ($txt !== null && $alphaLen >= 40) {
+                                $chunks[] = "[{$base}]\n".mb_substr($txt, 0, 10000);
+                                $processed++;
+                            } else {
+                                $dummy = [];
+                                if (self::appendAttachment($attachments, $tmp, 'application/pdf', $base, "{$zipLabel}: {$base}", $dummy)) {
+                                    $attached++;
+                                    $processed++;
+                                }
+                            }
+                        } else {
+                            $txt = self::extractTextFromFile($tmp, $ext);
+                            if ($txt !== null) {
+                                $chunks[] = "[{$base}]\n".mb_substr($txt, 0, 10000);
+                                $processed++;
+                            }
+                        }
+                    } finally {
+                        @unlink($tmp);
+                    }
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+
+        return [
+            'text' => implode("\n\n", $chunks),
+            'attached' => $attached,
+        ];
     }
 
     private static function extractPdf(string $fullPath): ?string
@@ -240,6 +481,25 @@ class DocumentTextExtractor
         } finally {
             $zip->close();
         }
+    }
+
+    /** Ekstraksi teks dasar untuk berkas .doc biner lawas (Word 97-2003) bila memungkinkan. */
+    private static function extractLegacyDoc(string $fullPath): ?string
+    {
+        $raw = @file_get_contents($fullPath, false, null, 0, 500000);
+        if ($raw === false || $raw === '') {
+            return null;
+        }
+
+        if (preg_match_all('/[\x20-\x7E\r\n\t]{20,}/', $raw, $m)) {
+            $filtered = array_filter($m[0], fn ($line) => ! preg_match('/^(Word\.Document|Microsoft|Normal\.dot|Times New Roman|Calibri|Arial|_PID_)/i', trim($line)));
+            $joined = trim(implode("\n", $filtered));
+            if (mb_strlen($joined) >= 60) {
+                return $joined;
+            }
+        }
+
+        return null;
     }
 
     private static function extractPlainText(string $fullPath): ?string

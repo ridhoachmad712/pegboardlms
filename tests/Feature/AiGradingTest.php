@@ -48,11 +48,11 @@ class AiGradingTest extends TestCase
                 return true;
             }
 
-            public function complete(string $system, string $prompt, int $maxTokens): string
+            public function complete(string $system, string $prompt, int $maxTokens, array $attachments = []): string
             {
-                $this->calls[] = compact('system', 'prompt', 'maxTokens');
+                $this->calls[] = compact('system', 'prompt', 'maxTokens', 'attachments');
 
-                return ($this->responder)($system, $prompt, $maxTokens);
+                return ($this->responder)($system, $prompt, $maxTokens, $attachments);
             }
 
             public function testConnection(): array
@@ -371,5 +371,92 @@ class AiGradingTest extends TestCase
 
         $this->assertEquals(91.0, $graded['score']);
         $this->assertStringContainsString('Konsep sangat jelas', $graded['feedback']);
+    }
+
+    public function test_image_scanned_pdf_zip_bundle_and_429_rate_limit_rotation(): void
+    {
+        Storage::fake('local');
+        config(['services.gemini.retry_sleep_seconds' => 0]);
+
+        [$lecturer, $student, $course, $meeting] = $this->setupCourse();
+
+        $assignment = Assignment::create([
+            'course_id' => $course->id,
+            'meeting_id' => $meeting->id,
+            'title' => 'Tugas Foto Catatan & ZIP Kode',
+            'type' => Assignment::TYPE_TUGAS,
+            'submission_mode' => Assignment::SUBMISSION_FILE,
+            'mode' => Assignment::MODE_INDIVIDU,
+            'max_score' => 100,
+            'published' => true,
+        ]);
+
+        // Slot 1: PDF hasil scan (tanpa lapisan teks terbaca)
+        $scannedPdfPath = 'submissions/scan.pdf';
+        Storage::disk('local')->put($scannedPdfPath, "%PDF-1.4\n%scanned-image-only\n%%EOF");
+
+        // Slot 2: Arsip ZIP berisi kode Python + gambar PNG jawaban
+        $zipPath = 'submissions/jawaban.zip';
+        $fullZip = Storage::disk('local')->path($zipPath);
+        @mkdir(dirname($fullZip), 0777, true);
+        $zip = new ZipArchive;
+        $zip->open($fullZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString('solusi.py', "def hitung_pdb(c, i, g, nx):\n    return c + i + g + nx\n");
+        $zip->addFromString('grafik.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+        $zip->close();
+
+        $submission = Submission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student->id,
+            'file_path' => $scannedPdfPath,
+            'file_path_2' => $zipPath,
+            'status' => 'ontime',
+            'submitted_at' => now(),
+        ]);
+
+        $extracted = DocumentTextExtractor::extractSubmission($submission);
+        $this->assertEmpty($extracted['unreadable']);
+        $this->assertStringContainsString('hitung_pdb', $extracted['text']);
+        $this->assertCount(2, $extracted['attachments']);
+        $this->assertSame('application/pdf', $extracted['attachments'][0]['mime_type']);
+        $this->assertSame('image/png', $extracted['attachments'][1]['mime_type']);
+
+        // Uji GeminiProvider merotasi model saat kena 429 lalu mengirim inline_data multimodal
+        Setting::put('ai_enabled', '1');
+        Setting::put('ai_provider', 'gemini');
+        Setting::put('ai_model_gemini', 'gemini-3.5-flash-lite');
+        Setting::putSecret('ai_key_gemini', 'AIzaFakeKey123');
+
+        $attempts = 0;
+        Http::fake([
+            'generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite*' => function () use (&$attempts) {
+                $attempts++;
+
+                return Http::response(['error' => ['code' => 429, 'message' => 'RPM limit exceeded']], 429);
+            },
+            'generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview*' => function ($request) use (&$attempts) {
+                $attempts++;
+                $parts = $request['contents'][0]['parts'] ?? [];
+                // 2 inline_data (PDF scan + PNG) + 1 prompt text = 3 parts
+                $this->assertCount(3, $parts);
+                $this->assertSame('application/pdf', $parts[0]['inline_data']['mime_type'] ?? null);
+                $this->assertSame('image/png', $parts[1]['inline_data']['mime_type'] ?? null);
+
+                return Http::response([
+                    'candidates' => [[
+                        'finishReason' => 'STOP',
+                        'content' => ['parts' => [['text' => '{"score": 94, "feedback": "Rumus PDB di kode Python dan grafik pada lampiran sudah benar."}']]],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        $this->actingAs($lecturer)
+            ->post(route('ai.assignment.gradeBulk', $assignment))
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $this->assertSame(2, $attempts);
+        $this->assertEquals(94.0, (float) $submission->fresh()->score);
     }
 }

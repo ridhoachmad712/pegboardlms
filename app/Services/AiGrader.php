@@ -50,10 +50,10 @@ class AiGrader
             throw new RuntimeException('Fitur AI belum aktif. Atur provider & API key di Pengaturan → Integrasi AI.');
         }
 
-        if ($extracted['text'] === '') {
+        if ($extracted['text'] === '' && empty($extracted['attachments'])) {
             throw new RuntimeException(
                 ! empty($extracted['unreadable'])
-                    ? 'Berkas pengumpulan ('.implode(', ', $extracted['unreadable']).') tidak memiliki teks yang dapat dibaca otomatis (mis. gambar/ZIP/hasil pindaian). Silakan nilai secara manual.'
+                    ? 'Berkas tidak dapat dibaca otomatis ('.implode('; ', $extracted['unreadable']).').'
                     : 'Pengumpulan ini tidak memiliki teks atau berkas yang dapat dinilai.'
             );
         }
@@ -67,6 +67,7 @@ class AiGrader
             'max_score' => (float) $assignment->max_score,
             'criteria' => $criteria,
             'submission_text' => $extracted['text'],
+            'attachments' => $extracted['attachments'],
         ]);
 
         return [

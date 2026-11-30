@@ -32,22 +32,57 @@ class AnthropicProvider implements AiProvider
         return ! empty($this->key);
     }
 
-    public function complete(string $system, string $prompt, int $maxTokens): string
+    public function complete(string $system, string $prompt, int $maxTokens, array $attachments = []): string
     {
         if (! $this->isConfigured()) {
             throw new RuntimeException('API key Anthropic belum dikonfigurasi.');
         }
 
-        $response = Http::withHeaders([
-            'x-api-key' => $this->key,
-            'anthropic-version' => $this->version,
-            'content-type' => 'application/json',
-        ])->timeout(60)->post($this->baseUrl.'/v1/messages', [
-            'model' => $this->model,
-            'max_tokens' => $maxTokens,
-            'system' => $system,
-            'messages' => [['role' => 'user', 'content' => $prompt]],
-        ]);
+        $userContent = $prompt;
+        if (! empty($attachments)) {
+            $blocks = [];
+            foreach ($attachments as $att) {
+                $mime = $att['mime_type'] ?? '';
+                $b64 = $att['data'] ?? '';
+                if (! $mime || ! $b64) {
+                    continue;
+                }
+                if (str_starts_with($mime, 'image/')) {
+                    $blocks[] = [
+                        'type' => 'image',
+                        'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => $b64],
+                    ];
+                } elseif ($mime === 'application/pdf') {
+                    $blocks[] = [
+                        'type' => 'document',
+                        'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $b64],
+                    ];
+                }
+            }
+            $blocks[] = ['type' => 'text', 'text' => $prompt];
+            $userContent = $blocks;
+        }
+
+        $response = null;
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            if ($attempt > 0) {
+                sleep((int) config('services.anthropic.retry_sleep_seconds', 4));
+            }
+            $response = Http::withHeaders([
+                'x-api-key' => $this->key,
+                'anthropic-version' => $this->version,
+                'content-type' => 'application/json',
+            ])->timeout(60)->post($this->baseUrl.'/v1/messages', [
+                'model' => $this->model,
+                'max_tokens' => $maxTokens,
+                'system' => $system,
+                'messages' => [['role' => 'user', 'content' => $userContent]],
+            ]);
+
+            if ($response->status() !== 429) {
+                break;
+            }
+        }
 
         if ($response->failed()) {
             $msg = $response->json('error.message') ?? $response->body();

@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Smalot\PdfParser\Parser;
 use Throwable;
 
@@ -216,7 +217,7 @@ class AiController extends Controller
             return back()->with('status', 'Tidak ada pengumpulan yang menunggu penilaian.');
         }
 
-        @set_time_limit(180);
+        @set_time_limit(300);
         $graded = 0;
         $skipped = 0;
         $lastError = null;
@@ -238,7 +239,8 @@ class AiController extends Controller
 
         $msg = "Penilaian AI selesai: {$graded} pengumpulan berhasil dinilai.";
         if ($skipped > 0) {
-            $msg .= " {$skipped} dilewati (perlu dinilai manual).";
+            $reason = $lastError ? ': '.Str::limit($lastError, 120) : '';
+            $msg .= " {$skipped} dilewati (perlu dinilai manual{$reason}).";
         }
 
         return back()->with('status', $msg);
