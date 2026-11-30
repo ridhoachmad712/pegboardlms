@@ -36,8 +36,6 @@
     --lms-radius-sm: 10px;
     --lms-radius: 14px;
     --lms-radius-lg: 16px;
-    --lms-sidebar-w: 236px;
-    --lms-sidebar-collapsed-w: 70px;
     --lms-bottomnav-h: 62px;
 
     /* Override Tabler core tokens agar font, warna, dan shape 100% sama dengan demo */
@@ -179,70 +177,18 @@ h1, h2, h3, h4, .page-title, .card-title { letter-spacing: -0.02em; }
 }
 
 /* ==========================================================================
-   v3 Shell: Clean White Sidebar + Floating Rounded White Topcard + Mobile Nav
+   v3 Shell: Floating Rounded White Topbar Navigation + Mobile Bottom Nav
    ========================================================================== */
 .lms-shell {
     display: flex;
+    flex-direction: column;
     min-height: 100dvh;
     width: 100%;
 }
 
-.lms-sidebar {
-    position: fixed; top: 0; left: 0; bottom: 0;
-    width: var(--lms-sidebar-w);
-    background: var(--lms-surface);
-    border-right: 1px solid var(--lms-border);
-    display: none; flex-direction: column;
-    z-index: 1030;
-    transition: width 0.2s ease;
-}
-.lms-sidebar__brand {
-    height: 60px; padding: 0 1rem;
-    display: flex; align-items: center; gap: 0.65rem;
-    border-bottom: 1px solid var(--lms-border);
-    text-decoration: none; color: inherit; flex-shrink: 0; overflow: hidden;
-}
-.lms-sidebar__brand-title {
-    font-weight: 700; font-size: 1.02rem; letter-spacing: -0.02em;
-    color: var(--tblr-body-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.lms-sidebar__nav {
-    flex: 1 1 auto; overflow-y: auto; padding: 0.75rem 0.65rem;
-    scrollbar-width: thin;
-}
-.lms-sidebar__section {
-    font-size: 0.68rem; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.05em; color: var(--tblr-secondary-color);
-    padding: 0.85rem 0.7rem 0.3rem; white-space: nowrap; overflow: hidden;
-}
-.lms-sidebar__link {
-    display: flex; align-items: center; gap: 0.65rem;
-    padding: 0.56rem 0.75rem; margin-bottom: 2px;
-    border-radius: 10px; color: var(--tblr-secondary-color);
-    font-size: 0.875rem; font-weight: 500; text-decoration: none;
-    transition: background-color 0.14s ease, color 0.14s ease;
-    white-space: nowrap; overflow: hidden;
-}
-.lms-sidebar__link i { font-size: 1.18rem; width: 1.35rem; text-align: center; flex-shrink: 0; }
-.lms-sidebar__link:hover { background: var(--lms-surface-subtle); color: var(--tblr-body-color); text-decoration: none; }
-.lms-sidebar__link.active {
-    background: var(--v3-blue-soft);
-    color: var(--v3-blue); font-weight: 600;
-}
-.lms-sidebar__footer {
-    padding: 0.7rem; border-top: 1px solid var(--lms-border); flex-shrink: 0;
-}
-.lms-sidebar__profile {
-    display: flex; align-items: center; gap: 0.6rem;
-    padding: 0.45rem 0.55rem; border-radius: 10px;
-    color: inherit; text-decoration: none; transition: background-color 0.14s ease; overflow: hidden;
-}
-.lms-sidebar__profile:hover { background: var(--lms-surface-subtle); color: inherit; text-decoration: none; }
-
 .lms-main {
     display: flex; flex-direction: column;
     flex: 1 1 auto; min-width: 0; min-height: 100dvh;
-    transition: margin-left 0.2s ease;
 }
 
 /* v3 Rounded White Topcard Header */
@@ -252,13 +198,44 @@ h1, h2, h3, h4, .page-title, .card-title { letter-spacing: -0.02em; }
     background: linear-gradient(180deg, var(--lms-bg) 75%, transparent);
 }
 .v3-topcard {
-    max-width: 1180px; margin: 0 auto;
+    max-width: 1280px; margin: 0 auto;
     background: var(--lms-surface);
     border: 1px solid var(--lms-border);
     border-radius: var(--lms-radius-lg);
     box-shadow: var(--lms-shadow-sm);
     padding: 0.5rem 0.85rem;
     display: flex; align-items: center; gap: 0.65rem;
+}
+.lms-topbar__brand {
+    display: flex; align-items: center; gap: 0.55rem;
+    text-decoration: none; color: inherit; min-width: 0; flex-shrink: 0;
+}
+.lms-topbar__brand span {
+    font-weight: 700; font-size: 1rem; letter-spacing: -0.02em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lms-topnav {
+    display: flex; align-items: center; gap: 0.2rem;
+    margin-left: 0.45rem; min-width: 0;
+}
+.lms-topnav__link {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.42rem 0.72rem; border-radius: 9px;
+    color: var(--tblr-secondary-color);
+    font-size: 0.84rem; font-weight: 500; text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+.lms-topnav__link i { font-size: 1.08rem; flex-shrink: 0; }
+.lms-topnav__link:hover {
+    background: var(--lms-surface-subtle);
+    color: var(--tblr-body-color);
+    text-decoration: none;
+}
+.lms-topnav__link.active {
+    background: var(--v3-blue-soft);
+    color: var(--v3-blue);
+    font-weight: 600;
 }
 .lms-topbar__btn {
     display: inline-flex; align-items: center; justify-content: center;
@@ -272,11 +249,13 @@ h1, h2, h3, h4, .page-title, .card-title { letter-spacing: -0.02em; }
 .lms-topbar__btn i { font-size: 1.12rem; }
 
 .lms-topbar__search {
-    position: relative; flex: 1 1 auto; max-width: 340px;
+    position: relative; width: 210px; flex: 0 0 auto;
+    transition: width 0.18s ease;
 }
+.lms-topbar__search:focus-within { width: 260px; }
 .lms-topbar__search-input {
     width: 100%; height: 2.2rem;
-    padding: 0.3rem 2.5rem 0.3rem 2.1rem;
+    padding: 0.3rem 2.2rem 0.3rem 2.1rem;
     border-radius: 9px; border: 1px solid var(--lms-border);
     background: var(--lms-surface-subtle); color: var(--tblr-body-color);
     font-size: 0.84rem; transition: all 0.14s ease;
@@ -296,30 +275,9 @@ h1, h2, h3, h4, .page-title, .card-title { letter-spacing: -0.02em; }
     background: var(--lms-surface); border: 1px solid var(--lms-border);
     border-radius: 5px; padding: 0.05rem 0.32rem; pointer-events: none;
 }
-.lms-topbar__brand-mobile {
-    display: flex; align-items: center; gap: 0.5rem;
-    text-decoration: none; color: inherit; min-width: 0; margin-right: auto;
-}
-.lms-topbar__brand-mobile span {
-    font-weight: 700; font-size: 0.98rem; letter-spacing: -0.02em;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
 
 @media (min-width: 992px) {
-    .lms-sidebar { display: flex; }
-    .lms-main { margin-left: var(--lms-sidebar-w); }
     .v3-topcard-wrap { padding: 0.85rem 1.5rem 0; }
-    .lms-topbar__brand-mobile { display: none; }
-
-    body.lms-sidebar-collapsed .lms-sidebar { width: var(--lms-sidebar-collapsed-w); }
-    body.lms-sidebar-collapsed .lms-main { margin-left: var(--lms-sidebar-collapsed-w); }
-    body.lms-sidebar-collapsed .lms-sidebar__brand { justify-content: center; padding: 0 0.5rem; }
-    body.lms-sidebar-collapsed .lms-sidebar__brand-title,
-    body.lms-sidebar-collapsed .lms-sidebar__label,
-    body.lms-sidebar-collapsed .lms-sidebar__section,
-    body.lms-sidebar-collapsed .lms-sidebar__profile-text { display: none; }
-    body.lms-sidebar-collapsed .lms-sidebar__link { justify-content: center; padding: 0.62rem; }
-    body.lms-sidebar-collapsed .lms-sidebar__profile { justify-content: center; padding: 0.45rem; }
 }
 
 /* Mobile & Tablet Bottom Navigation (< 992px) */
@@ -393,7 +351,7 @@ h1, h2, h3, h4, .page-title, .card-title { letter-spacing: -0.02em; }
 /* ==========================================================================
    v3 Modular Components: Cards, KPI Row, Mini Bars, Donut Rings, Lists
    ========================================================================== */
-.container-xl { max-width: 1180px; }
+.container-xl { max-width: 1280px; }
 .page-header { padding-top: 1rem; padding-bottom: 0.15rem; }
 .page-pretitle { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; color: var(--tblr-secondary-color); }
 .page-title { font-size: 1.42rem; font-weight: 700; line-height: 1.22; }

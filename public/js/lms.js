@@ -2,16 +2,6 @@ document.addEventListener('DOMContentLoaded', function () {
     var bs = window.bootstrap || (window.tabler && (window.tabler.bootstrap || window.tabler));
     if (!bs) return;
 
-    // Desktop sidebar collapse toggle (state tersimpan di localStorage)
-    var sidebarToggle = document.getElementById('lms-sidebar-toggle');
-    if (sidebarToggle) {
-        sidebarToggle.addEventListener('click', function () {
-            var collapsed = document.body.classList.toggle('lms-sidebar-collapsed');
-            sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-            try { localStorage.setItem('lms-sidebar', collapsed ? 'collapsed' : 'expanded'); } catch (e) {}
-        });
-    }
-
     // Pintasan keyboard "/" atau Ctrl+K untuk fokus pencarian global di desktop
     var topSearch = document.getElementById('lms-topbar-search-input');
     if (topSearch) {

@@ -50,7 +50,6 @@
     'lms-has-bottom-nav' => ! $isAdminArea,
     'monitor-mode' => \App\Support\Monitoring::active(),
 ])>
-<script>(function(){try{if(localStorage.getItem('lms-sidebar')==='collapsed'){document.body.classList.add('lms-sidebar-collapsed');}}catch(e){}})();</script>
 <a href="#main-content" class="skip-link">Langsung ke konten</a>
 <div id="nprogress"></div>
 <div id="network-status" class="network-status d-none" role="status" aria-live="polite"><i class="ti ti-wifi-off me-1"></i><span>Anda offline — beberapa fitur tidak tersedia.</span></div>
@@ -109,86 +108,8 @@
         </div>
     </div>
 @else
-    {{-- ===================== UNIFIED SHELL: DESKTOP SIDEBAR + MOBILE BOTTOM NAV ===================== --}}
+    {{-- ===================== UNIFIED SHELL: TOPBAR NAVIGATION + MOBILE BOTTOM NAV ===================== --}}
     <div class="lms-shell">
-        {{-- Desktop Left Sidebar (>= 992px) --}}
-        <aside class="lms-sidebar d-print-none" aria-label="Navigasi utama">
-            <a href="{{ route('dashboard') }}" class="lms-sidebar__brand">
-                <img src="{{ $logoUrl }}" height="{{ min(32, $logoHeight) }}" alt="{{ $headerTitle }}" class="brand-logo {{ $hasLogoDark ? 'brand-logo-light' : '' }}" style="max-height:32px;width:auto;flex-shrink:0;">
-                @if ($hasLogoDark)
-                    <img src="{{ $logoDarkUrl }}" height="{{ min(32, $logoHeight) }}" alt="{{ $headerTitle }}" class="brand-logo brand-logo-dark" style="max-height:32px;width:auto;flex-shrink:0;">
-                @endif
-                @unless ($hideHeaderTitle)
-                    <span class="lms-sidebar__brand-title">{{ $headerTitle }}</span>
-                @endunless
-            </a>
-
-            <nav class="lms-sidebar__nav">
-                <div class="lms-sidebar__section">Menu Utama</div>
-                <a href="{{ route('dashboard') }}" class="lms-sidebar__link {{ $navHomeActive ? 'active' : '' }}" title="Dashboard">
-                    <i class="ti ti-layout-dashboard"></i><span class="lms-sidebar__label">Dashboard</span>
-                </a>
-                <a href="{{ route('courses.index') }}" class="lms-sidebar__link {{ $navCoursesActive ? 'active' : '' }}" title="Kelas Saya">
-                    <i class="ti ti-books"></i><span class="lms-sidebar__label">Kelas Saya</span>
-                </a>
-                <a href="{{ route('calendar') }}" class="lms-sidebar__link {{ $navCalendarActive ? 'active' : '' }}" title="Kalender">
-                    <i class="ti ti-calendar"></i><span class="lms-sidebar__label">Kalender</span>
-                </a>
-                @if ($user->isMahasiswa())
-                    <a href="{{ route('activities.index') }}" class="lms-sidebar__link {{ $navActivitiesActive ? 'active' : '' }}" title="Aktivitas">
-                        <i class="ti ti-list-check"></i><span class="lms-sidebar__label">Aktivitas</span>
-                    </a>
-                    <a href="{{ route('enrollments.join.show') }}" class="lms-sidebar__link {{ request()->routeIs('enrollments.join*') ? 'active' : '' }}" title="Gabung Kelas">
-                        <i class="ti ti-key"></i><span class="lms-sidebar__label">Gabung Kelas</span>
-                    </a>
-                @else
-                    <a href="{{ route('courses.create') }}" class="lms-sidebar__link {{ request()->routeIs('courses.create') ? 'active' : '' }}" title="Buat Kelas">
-                        <i class="ti ti-plus"></i><span class="lms-sidebar__label">Buat Kelas</span>
-                    </a>
-                @endif
-
-                <div class="lms-sidebar__section">Lainnya</div>
-                <a href="{{ route('search') }}" class="lms-sidebar__link {{ $navSearchActive ? 'active' : '' }}" title="Pencarian">
-                    <i class="ti ti-search"></i><span class="lms-sidebar__label">Pencarian</span>
-                </a>
-                <a href="{{ route('notifications.index') }}" class="lms-sidebar__link {{ request()->routeIs('notifications.*') ? 'active' : '' }}" title="Notifikasi">
-                    <i class="ti ti-bell"></i><span class="lms-sidebar__label">Notifikasi</span>
-                    @if (($navUnreadCount ?? 0) > 0)
-                        <span class="badge bg-red text-white rounded-pill ms-auto lms-sidebar__label">{{ $navUnreadCount > 99 ? '99+' : $navUnreadCount }}</span>
-                    @endif
-                </a>
-                <a href="{{ route('panduan') }}" class="lms-sidebar__link {{ request()->routeIs('panduan') ? 'active' : '' }}" title="Panduan">
-                    <i class="ti ti-help-circle"></i><span class="lms-sidebar__label">Panduan</span>
-                </a>
-
-                @if ($user->isAdmin())
-                    <div class="lms-sidebar__section">Administrasi</div>
-                    <a href="{{ route('admin.dashboard') }}" class="lms-sidebar__link" title="Ringkasan Admin">
-                        <i class="ti ti-layout-dashboard"></i><span class="lms-sidebar__label">Panel Admin</span>
-                    </a>
-                    <a href="{{ route('admin.lecturers.index') }}" class="lms-sidebar__link" title="Kelola Dosen">
-                        <i class="ti ti-user-check"></i><span class="lms-sidebar__label">Kelola Dosen</span>
-                    </a>
-                    <a href="{{ route('admin.courses.index') }}" class="lms-sidebar__link" title="Semua Kelas">
-                        <i class="ti ti-books"></i><span class="lms-sidebar__label">Semua Kelas</span>
-                    </a>
-                    <a href="{{ route('admin.settings.edit') }}" class="lms-sidebar__link" title="Pengaturan">
-                        <i class="ti ti-settings"></i><span class="lms-sidebar__label">Pengaturan</span>
-                    </a>
-                @endif
-            </nav>
-
-            <div class="lms-sidebar__footer">
-                <a href="{{ route('profile.edit') }}" class="lms-sidebar__profile" title="Profil & Kata Sandi">
-                    <span class="avatar avatar-sm rounded-circle bg-primary-lt flex-shrink-0" @if ($user->avatarUrl()) style="background-image:url('{{ $user->avatarUrl() }}')" @endif>@unless ($user->avatarUrl()){{ $user->initial() }}@endunless</span>
-                    <div class="min-w-0 flex-fill lms-sidebar__profile-text">
-                        <div class="fw-semibold text-truncate small lh-sm">{{ $user->name }}</div>
-                        <div class="text-secondary text-capitalize" style="font-size:.72rem;">{{ $user->role }}</div>
-                    </div>
-                </a>
-            </div>
-        </aside>
-
         {{-- Main Column --}}
         <div class="lms-main">
             @if (config('demo.enabled'))
@@ -202,32 +123,57 @@
             {{-- v3 Rounded White Topcard Header --}}
             <div class="v3-topcard-wrap d-print-none">
                 <header class="v3-topcard">
-                    {{-- Desktop: collapse sidebar toggle --}}
-                    <button type="button" id="lms-sidebar-toggle" class="lms-topbar__btn d-none d-lg-inline-flex" aria-label="Tampilkan atau sembunyikan sidebar" aria-expanded="true" title="Ciutkan / lebarkan menu">
-                        <i class="ti ti-layout-sidebar-left-collapse"></i>
-                    </button>
-
-                    {{-- Mobile: compact brand --}}
-                    <a href="{{ route('dashboard') }}" class="lms-topbar__brand-mobile d-lg-none">
-                        <img src="{{ $logoUrl }}" height="26" alt="{{ $headerTitle }}" class="brand-logo {{ $hasLogoDark ? 'brand-logo-light' : '' }}" style="max-height:26px;width:auto;flex-shrink:0;">
+                    {{-- Brand --}}
+                    <a href="{{ route('dashboard') }}" class="lms-topbar__brand">
+                        <img src="{{ $logoUrl }}" height="{{ min(28, $logoHeight) }}" alt="{{ $headerTitle }}" class="brand-logo {{ $hasLogoDark ? 'brand-logo-light' : '' }}" style="max-height:28px;width:auto;flex-shrink:0;">
                         @if ($hasLogoDark)
-                            <img src="{{ $logoDarkUrl }}" height="26" alt="{{ $headerTitle }}" class="brand-logo brand-logo-dark" style="max-height:26px;width:auto;flex-shrink:0;">
+                            <img src="{{ $logoDarkUrl }}" height="{{ min(28, $logoHeight) }}" alt="{{ $headerTitle }}" class="brand-logo brand-logo-dark" style="max-height:28px;width:auto;flex-shrink:0;">
                         @endif
                         @unless ($hideHeaderTitle)
                             <span>{{ $headerTitle }}</span>
                         @endunless
                     </a>
 
-                    {{-- Desktop: quick global search --}}
-                    <form action="{{ route('search') }}" method="GET" class="lms-topbar__search d-none d-md-block">
-                        <i class="ti ti-search lms-topbar__search-icon"></i>
-                        <input type="search" id="lms-topbar-search-input" name="q" value="{{ request('q') }}" class="lms-topbar__search-input" placeholder="Cari kelas, materi, tugas…" aria-label="Pencarian global">
-                        <kbd class="lms-topbar__search-kbd">/</kbd>
-                    </form>
+                    {{-- Desktop: Horizontal Top Navigation (>= 992px) --}}
+                    <nav class="lms-topnav d-none d-lg-flex" aria-label="Navigasi utama">
+                        <a href="{{ route('dashboard') }}" class="lms-topnav__link {{ $navHomeActive ? 'active' : '' }}" @if ($navHomeActive) aria-current="page" @endif>
+                            <i class="ti ti-layout-dashboard"></i><span>Dashboard</span>
+                        </a>
+                        <a href="{{ route('courses.index') }}" class="lms-topnav__link {{ $navCoursesActive ? 'active' : '' }}" @if ($navCoursesActive) aria-current="page" @endif>
+                            <i class="ti ti-books"></i><span>Kelas Saya</span>
+                        </a>
+                        <a href="{{ route('calendar') }}" class="lms-topnav__link {{ $navCalendarActive ? 'active' : '' }}" @if ($navCalendarActive) aria-current="page" @endif>
+                            <i class="ti ti-calendar"></i><span>Kalender</span>
+                        </a>
+                        @if ($user->isMahasiswa())
+                            <a href="{{ route('activities.index') }}" class="lms-topnav__link {{ $navActivitiesActive ? 'active' : '' }}" @if ($navActivitiesActive) aria-current="page" @endif>
+                                <i class="ti ti-list-check"></i><span>Aktivitas</span>
+                            </a>
+                            <a href="{{ route('enrollments.join.show') }}" class="lms-topnav__link {{ request()->routeIs('enrollments.join*') ? 'active' : '' }}" @if (request()->routeIs('enrollments.join*')) aria-current="page" @endif>
+                                <i class="ti ti-key"></i><span>Gabung Kelas</span>
+                            </a>
+                        @else
+                            <a href="{{ route('courses.create') }}" class="lms-topnav__link {{ request()->routeIs('courses.create') ? 'active' : '' }}" @if (request()->routeIs('courses.create')) aria-current="page" @endif>
+                                <i class="ti ti-plus"></i><span>Buat Kelas</span>
+                            </a>
+                        @endif
+                        @if ($user->isAdmin())
+                            <a href="{{ route('admin.dashboard') }}" class="lms-topnav__link">
+                                <i class="ti ti-shield-check"></i><span>Panel Admin</span>
+                            </a>
+                        @endif
+                    </nav>
 
-                    <div class="d-flex align-items-center gap-1 ms-md-auto">
-                        {{-- Mobile search shortcut --}}
-                        <a href="{{ route('search') }}" class="lms-topbar__btn d-md-none" aria-label="Pencarian">
+                    <div class="d-flex align-items-center gap-1 ms-auto">
+                        {{-- Desktop: quick global search (>= 1200px) --}}
+                        <form action="{{ route('search') }}" method="GET" class="lms-topbar__search d-none d-xl-block me-1">
+                            <i class="ti ti-search lms-topbar__search-icon"></i>
+                            <input type="search" id="lms-topbar-search-input" name="q" value="{{ request('q') }}" class="lms-topbar__search-input" placeholder="Cari kelas, materi, tugas…" aria-label="Pencarian global">
+                            <kbd class="lms-topbar__search-kbd">/</kbd>
+                        </form>
+
+                        {{-- Search button shortcut (< 1200px) --}}
+                        <a href="{{ route('search') }}" class="lms-topbar__btn d-xl-none" aria-label="Pencarian" title="Pencarian (/)">
                             <i class="ti ti-search"></i>
                         </a>
 
@@ -299,6 +245,11 @@
                                     </div>
                                 </div>
                                 <div class="dropdown-divider"></div>
+                                @if ($user->isAdmin())
+                                    <a href="{{ route('admin.dashboard') }}" class="dropdown-item"><i class="ti ti-shield-check me-2"></i>Panel Admin</a>
+                                    <a href="{{ route('admin.settings.edit') }}" class="dropdown-item"><i class="ti ti-settings me-2"></i>Pengaturan</a>
+                                    <div class="dropdown-divider"></div>
+                                @endif
                                 <a href="{{ route('profile.edit') }}" class="dropdown-item"><i class="ti ti-user me-2"></i>Profil & Kata Sandi</a>
                                 <a href="{{ route('panduan') }}" class="dropdown-item"><i class="ti ti-help-circle me-2"></i>Panduan</a>
                                 <div class="dropdown-divider"></div>
