@@ -7,6 +7,7 @@ use App\Models\Assignment;
 use App\Models\Material;
 use App\Models\QuizQuestion;
 use App\Models\Submission;
+use App\Services\AiGrader;
 use App\Services\AiService;
 use App\Services\Notifier;
 use App\Support\Grades;
@@ -56,12 +57,14 @@ class QuizController extends Controller
             'options' => ['required_if:type,pg', 'array'],
             'options.*' => ['nullable', 'string'],
             'correct_answer' => ['required_if:type,pg', 'nullable', 'string'],
+            'grading_guide' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $attributes = [
             'type' => $data['type'],
             'question' => $data['question'],
             'points' => $data['points'],
+            'grading_guide' => $data['type'] === QuizQuestion::TYPE_ESSAY ? ($data['grading_guide'] ?? null) : null,
         ];
 
         if ($data['type'] === QuizQuestion::TYPE_PG) {
@@ -95,6 +98,7 @@ class QuizController extends Controller
             'options' => ['required_if:type,pg', 'array'],
             'options.*' => ['nullable', 'string'],
             'correct_answer' => ['required_if:type,pg', 'nullable', 'string'],
+            'grading_guide' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $attributes = [
@@ -103,6 +107,7 @@ class QuizController extends Controller
             'points' => $data['points'],
             'options' => null,
             'correct_answer' => null,
+            'grading_guide' => $data['type'] === QuizQuestion::TYPE_ESSAY ? ($data['grading_guide'] ?? null) : null,
         ];
 
         if ($data['type'] === QuizQuestion::TYPE_PG) {
@@ -147,6 +152,7 @@ class QuizController extends Controller
                 'points' => $q->points,
                 'options' => $q->options,
                 'correct_answer' => $q->correct_answer,
+                'grading_guide' => $q->grading_guide,
             ])->values(),
         ];
 
@@ -192,7 +198,14 @@ class QuizController extends Controller
                 continue;
             }
 
-            $attr = ['type' => $type, 'question' => $question, 'points' => $points, 'options' => null, 'correct_answer' => null];
+            $attr = [
+                'type' => $type,
+                'question' => $question,
+                'points' => $points,
+                'options' => null,
+                'correct_answer' => null,
+                'grading_guide' => $type === 'essay' ? (isset($item['grading_guide']) ? trim((string) $item['grading_guide']) ?: null : null) : null,
+            ];
 
             if ($type === QuizQuestion::TYPE_PG) {
                 $options = is_array($item['options'] ?? null)
@@ -337,8 +350,9 @@ class QuizController extends Controller
         abort_unless($isOwnerStudent || $isDosen, 403);
 
         $answers = $submission->answers->keyBy('quiz_question_id');
+        $aiEnabled = $isDosen && ! Monitoring::active($request) && app(AiGrader::class)->isAvailable();
 
-        return view('quizzes.review', compact('submission', 'assignment', 'answers', 'isDosen'));
+        return view('quizzes.review', compact('submission', 'assignment', 'answers', 'isDosen', 'aiEnabled'));
     }
 
     /** Dosen menilai jawaban esai. */

@@ -12,9 +12,17 @@
 @endsection
 
 @section('page-actions')
-    <div class="d-flex align-items-center gap-2">
+    <?php $ungradedCount = max(0, $stats['submitted'] - $stats['graded']); ?>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
         @if ($submissions->isNotEmpty())
             <a href="{{ route('grading.show', $assignment) }}" class="btn btn-primary"><i class="ti ti-checkup-list me-1"></i>Mulai menilai</a>
+        @endif
+        @if (! $assignment->course->isCompleted() && $ungradedCount > 0 && ($aiEnabled ?? false))
+            <form method="POST" action="{{ route('ai.assignment.gradeBulk', $assignment) }}"
+                  data-confirm="Nilai otomatis {{ $ungradedCount }} pengumpulan yang belum dinilai menggunakan AI? Nilai & feedback akan langsung disimpan (tetap bisa Anda ubah kapan saja).">
+                @csrf
+                <button class="btn" data-loading="Menilai dengan AI…"><i class="ti ti-sparkles me-1 text-primary"></i>Nilai AI ({{ $ungradedCount }})</button>
+            </form>
         @endif
         <button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#modal-rubrik">
             <i class="ti ti-list-check me-1"></i>Rubrik

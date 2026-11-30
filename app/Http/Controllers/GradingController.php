@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\ChecksCourseAccess;
 use App\Models\Assignment;
 use App\Models\Submission;
+use App\Services\AiGrader;
 use App\Services\GradingQueue;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,6 +49,7 @@ class GradingController extends Controller
             'previous' => GradingQueue::previous($queue, $submission, $onlyUngraded),
             'next' => GradingQueue::next($queue, $submission, $onlyUngraded),
             'gradedCount' => $queue->filter->isGraded()->count(),
+            'aiEnabled' => app(AiGrader::class)->isAvailable(),
         ]);
     }
 }

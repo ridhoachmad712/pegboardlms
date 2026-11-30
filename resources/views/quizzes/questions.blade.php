@@ -38,6 +38,8 @@
                                                 </li>
                                             @endforeach
                                         </ul>
+                                    @elseif ($q->grading_guide)
+                                        <div class="small text-secondary mt-1"><i class="ti ti-sparkles me-1 text-primary"></i>Pedoman AI: {{ \Illuminate\Support\Str::limit($q->grading_guide, 100) }}</div>
                                     @endif
                                 </div>
                                 <div class="btn-list">
@@ -80,6 +82,12 @@
                                                         <input type="text" name="options[{{ $key }}]" class="form-control" value="{{ $q->options[$key] ?? '' }}" placeholder="Opsi {{ $key }}">
                                                     </div>
                                                 @endforeach
+                                            </div>
+                                        </template>
+                                        <template x-if="type === 'essay'">
+                                            <div class="mb-3">
+                                                <label class="form-label">Kunci Jawaban / Pedoman Skor AI <span class="text-secondary">(opsional, rahasia)</span></label>
+                                                <textarea name="grading_guide" class="form-control" rows="2" placeholder="Poin-poin jawaban yang diharapkan untuk acuan AI…">{{ $q->grading_guide }}</textarea>
                                             </div>
                                         </template>
                                         <div class="mb-1">
@@ -162,6 +170,13 @@
                                 <input type="text" name="options[{{ $key }}]" class="form-control" placeholder="Opsi {{ $key }}">
                             </div>
                         @endforeach
+                    </div>
+                </template>
+
+                <template x-if="type === 'essay'">
+                    <div class="mb-3">
+                        <label class="form-label">Kunci Jawaban / Pedoman Skor AI <span class="text-secondary">(opsional, rahasia)</span></label>
+                        <textarea name="grading_guide" class="form-control" rows="2" placeholder="Poin-poin jawaban yang diharapkan untuk acuan AI…"></textarea>
                     </div>
                 </template>
 

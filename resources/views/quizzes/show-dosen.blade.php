@@ -5,8 +5,16 @@
 @section('page-title', $assignment->title)
 
 @section('page-actions')
-    <div class="d-flex align-items-center gap-2">
+    <?php $pendingEssayCount = ($hasEssay ?? false) ? $submissions->filter(fn ($s) => $s->submitted_at && is_null($s->score))->count() : 0; ?>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
         <a href="{{ route('quizzes.questions', $assignment) }}" class="btn btn-primary"><i class="ti ti-list-check me-1"></i>Kelola Soal</a>
+        @if (! $assignment->course->isCompleted() && $pendingEssayCount > 0 && ($aiEnabled ?? false))
+            <form method="POST" action="{{ route('ai.quiz.gradeEssaysBulk', $assignment) }}"
+                  data-confirm="Nilai otomatis jawaban esai untuk {{ $pendingEssayCount }} peserta menggunakan AI?">
+                @csrf
+                <button class="btn" data-loading="Menilai esai…"><i class="ti ti-sparkles me-1 text-primary"></i>Nilai Esai AI ({{ $pendingEssayCount }})</button>
+            </form>
+        @endif
         <div class="dropdown">
             <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-label="Opsi kuis lainnya">
                 <i class="ti ti-dots"></i>

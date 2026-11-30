@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ChecksCourseAccess;
 use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\User;
+use App\Services\AiGrader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -208,6 +209,7 @@ class AssignmentController extends Controller
     private function showDosen(Assignment $assignment): View
     {
         $assignment->load('course.students', 'rubricCriteria');
+        $aiEnabled = app(AiGrader::class)->isAvailable();
 
         if ($assignment->isGroup()) {
             $assignment->load(['groups.members', 'groups.submission.student', 'groups.submission.rubricScores']);
@@ -230,7 +232,7 @@ class AssignmentController extends Controller
             $submissions = $groups->map(fn ($g) => $g->submission)->filter()->values();
             $pending = $ungrouped; // "belum mengumpulkan" = mahasiswa belum berkelompok
 
-            return view('assignments.show-dosen', compact('assignment', 'groups', 'ungrouped', 'stats', 'submissions', 'pending'));
+            return view('assignments.show-dosen', compact('assignment', 'groups', 'ungrouped', 'stats', 'submissions', 'pending', 'aiEnabled'));
         }
 
         $submissions = $assignment->submissions()
@@ -253,7 +255,7 @@ class AssignmentController extends Controller
             'pct' => $total > 0 ? (int) round($submissions->count() / $total * 100) : 0,
         ];
 
-        return view('assignments.show-dosen', compact('assignment', 'submissions', 'pending', 'stats'));
+        return view('assignments.show-dosen', compact('assignment', 'submissions', 'pending', 'stats', 'aiEnabled'));
     }
 
     /** Halaman tugas untuk mahasiswa — sertakan konteks kelompok bila tugas kelompok. */
@@ -300,9 +302,11 @@ class AssignmentController extends Controller
 
         if ($user->isDosen()) {
             $assignment->loadCount('questions', 'submissions');
+            $hasEssay = $assignment->questions()->where('type', 'essay')->exists();
+            $aiEnabled = app(AiGrader::class)->isAvailable();
             $submissions = $assignment->submissions()->with('student')->get()->sort(fn ($a, $b) => User::compareByNim($a->student, $b->student));
 
-            return view('quizzes.show-dosen', compact('assignment', 'submissions'));
+            return view('quizzes.show-dosen', compact('assignment', 'submissions', 'hasEssay', 'aiEnabled'));
         }
 
         $submission = $assignment->submissionFor($user);
@@ -321,6 +325,7 @@ class AssignmentController extends Controller
             'meeting_id' => ['required', 'integer', Rule::exists('meetings', 'id')->where('course_id', $course->id)],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
+            'grading_guide' => ['nullable', 'string', 'max:20000'],
             'type' => ['required', 'in:tugas,kuis'],
             'deadline' => ['nullable', 'date'],
             'max_score' => ['required', 'integer', 'min:1', 'max:1000'],

@@ -3,16 +3,18 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
-    'course_id', 'meeting_id', 'grade_component_id', 'title', 'description',
+    'course_id', 'meeting_id', 'grade_component_id', 'title', 'description', 'grading_guide',
     'instruction_file_path', 'instruction_file_name', 'instruction_file_mime', 'instruction_file_size',
     'type', 'delivery_mode', 'external_url', 'mode', 'group_max', 'submission_mode', 'deadline', 'max_score', 'duration_minutes', 'published',
 ])]
+#[Hidden(['grading_guide'])]
 class Assignment extends Model
 {
     public const TYPE_TUGAS = 'tugas';

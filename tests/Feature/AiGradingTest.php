@@ -1,0 +1,324 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Assignment;
+use App\Models\Course;
+use App\Models\Meeting;
+use App\Models\QuizAnswer;
+use App\Models\QuizQuestion;
+use App\Models\RubricCriterion;
+use App\Models\Submission;
+use App\Models\User;
+use App\Services\Ai\AiProvider;
+use App\Services\AiService;
+use App\Support\DocumentTextExtractor;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+use ZipArchive;
+
+class AiGradingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['demo.enabled' => false]);
+    }
+
+    private function bindFakeAi(callable $responder): array
+    {
+        $calls = [];
+        $fake = new class($responder, $calls) implements AiProvider
+        {
+            public array $calls;
+
+            public function __construct(private $responder, array &$calls)
+            {
+                $this->calls = &$calls;
+            }
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function complete(string $system, string $prompt, int $maxTokens): string
+            {
+                $this->calls[] = compact('system', 'prompt', 'maxTokens');
+
+                return ($this->responder)($system, $prompt, $maxTokens);
+            }
+
+            public function testConnection(): array
+            {
+                return ['ok' => true, 'message' => 'OK'];
+            }
+
+            public function label(): string
+            {
+                return 'FakeAI';
+            }
+        };
+
+        $this->app->bind(AiService::class, fn () => new AiService($fake));
+
+        return [&$calls];
+    }
+
+    private function setupCourse(): array
+    {
+        $lecturer = User::factory()->activeLecturer()->create();
+        $student = User::factory()->create(['role' => User::ROLE_MAHASISWA, 'nim_nip' => '210901001']);
+        $course = Course::create([
+            'user_id' => $lecturer->id,
+            'name' => 'Manajemen Keuangan',
+            'code' => 'MNJ2103',
+            'join_code' => Course::generateJoinCode(),
+            'semester' => 'Ganjil',
+            'year' => 2026,
+            'status' => Course::STATUS_ACTIVE,
+        ]);
+        $course->students()->attach($student->id, ['enrolled_at' => now()]);
+        $meeting = Meeting::create(['course_id' => $course->id, 'number' => 1, 'topic' => 'Analisis Rasio']);
+
+        return [$lecturer, $student, $course, $meeting];
+    }
+
+    private function createDocxOnLocalDisk(string $relativePath, string $paragraphText): void
+    {
+        Storage::disk('local')->makeDirectory(dirname($relativePath));
+        $fullPath = Storage::disk('local')->path($relativePath);
+
+        $zip = new ZipArchive;
+        $zip->open($fullPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $escaped = htmlspecialchars($paragraphText, ENT_XML1);
+        $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            .'<w:body><w:p><w:r><w:t>'.$escaped.'</w:t></w:r></w:p></w:body></w:document>';
+        $zip->addFromString('word/document.xml', $xml);
+        $zip->close();
+    }
+
+    public function test_grading_guide_is_saved_and_hidden_from_students(): void
+    {
+        [$lecturer, $student, $course, $meeting] = $this->setupCourse();
+        $secretGuide = 'KUNCI_RAHASIA_CURRENT_RATIO_185';
+
+        $this->actingAs($lecturer)->post(route('assignments.store', $course), [
+            'meeting_id' => $meeting->id,
+            'title' => 'Tugas Rasio',
+            'type' => Assignment::TYPE_TUGAS,
+            'description' => 'Hitung current ratio.',
+            'grading_guide' => $secretGuide,
+            'submission_mode' => Assignment::SUBMISSION_TEXT,
+            'mode' => Assignment::MODE_INDIVIDU,
+            'max_score' => 100,
+        ])->assertRedirect();
+
+        $assignment = Assignment::firstOrFail();
+        $assignment->update(['published' => true]);
+
+        $this->assertSame($secretGuide, $assignment->grading_guide);
+        $this->assertArrayNotHasKey('grading_guide', $assignment->toArray());
+
+        $this->actingAs($student)->get(route('assignments.show', $assignment))
+            ->assertOk()
+            ->assertDontSee($secretGuide);
+    }
+
+    public function test_docx_extraction_and_single_score_ai_draft_suggestion(): void
+    {
+        Storage::fake('local');
+        [$lecturer, $student, $course, $meeting] = $this->setupCourse();
+
+        $assignment = Assignment::create([
+            'course_id' => $course->id,
+            'meeting_id' => $meeting->id,
+            'title' => 'Analisis Likuiditas',
+            'description' => 'Jelaskan rasio likuiditas perusahaan.',
+            'grading_guide' => 'Wajib menyebutkan Current Ratio = 2.0',
+            'type' => Assignment::TYPE_TUGAS,
+            'submission_mode' => Assignment::SUBMISSION_FILE,
+            'mode' => Assignment::MODE_INDIVIDU,
+            'max_score' => 100,
+            'published' => true,
+        ]);
+
+        $docxPath = 'submissions/'.$assignment->id.'/jawaban.docx';
+        $this->createDocxOnLocalDisk($docxPath, 'Current Ratio perusahaan adalah 2.0 sehingga likuid.');
+
+        $this->assertStringContainsString('Current Ratio perusahaan adalah 2.0', (string) DocumentTextExtractor::fromLocalDisk($docxPath));
+
+        $submission = Submission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student->id,
+            'file_path' => $docxPath,
+            'status' => 'ontime',
+            'submitted_at' => now(),
+        ]);
+
+        $capturedPrompt = '';
+        $this->bindFakeAi(function (string $sys, string $prompt) use (&$capturedPrompt) {
+            $capturedPrompt = $prompt;
+
+            return '```json'."\n".'{"score": 92.5, "feedback": "Perhitungan Current Ratio 2.0 sudah tepat dan analisis jelas."}'."\n".'```';
+        });
+
+        // Student cannot call AI grade endpoint
+        $this->actingAs($student)->postJson(route('ai.submission.grade', $submission))->assertForbidden();
+
+        // Lecturer gets JSON draft without mutating DB yet
+        $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $submission))
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'score' => 92.5,
+                'feedback' => 'Perhitungan Current Ratio 2.0 sudah tepat dan analisis jelas.',
+            ]);
+
+        $this->assertStringContainsString('Wajib menyebutkan Current Ratio = 2.0', $capturedPrompt);
+        $this->assertStringContainsString('Current Ratio perusahaan adalah 2.0', $capturedPrompt);
+        $this->assertNull($submission->fresh()->score);
+    }
+
+    public function test_bulk_ai_grading_with_rubric_saves_scores_and_notifies_students(): void
+    {
+        Storage::fake('local');
+        [$lecturer, $student, $course, $meeting] = $this->setupCourse();
+        $student2 = User::factory()->create(['role' => User::ROLE_MAHASISWA, 'nim_nip' => '210901002']);
+        $course->students()->attach($student2->id, ['enrolled_at' => now()]);
+
+        $assignment = Assignment::create([
+            'course_id' => $course->id,
+            'meeting_id' => $meeting->id,
+            'title' => 'Studi Kasus Rubrik',
+            'type' => Assignment::TYPE_TUGAS,
+            'submission_mode' => Assignment::SUBMISSION_TEXT,
+            'mode' => Assignment::MODE_INDIVIDU,
+            'max_score' => 100,
+            'published' => true,
+        ]);
+
+        $c1 = RubricCriterion::create(['assignment_id' => $assignment->id, 'name' => 'Ketepatan Rumus', 'max_points' => 60, 'position' => 1]);
+        $c2 = RubricCriterion::create(['assignment_id' => $assignment->id, 'name' => 'Interpretasi', 'max_points' => 40, 'position' => 2]);
+
+        $sub1 = Submission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student->id,
+            'answer_text' => 'Rumus NPV dan interpretasi lengkap.',
+            'status' => 'ontime',
+            'submitted_at' => now(),
+        ]);
+
+        // Already graded submission must not be overwritten
+        $sub2 = Submission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student2->id,
+            'answer_text' => 'Sudah dinilai manual.',
+            'score' => 75,
+            'status' => 'ontime',
+            'submitted_at' => now(),
+        ]);
+
+        $this->bindFakeAi(fn () => json_encode([
+            'rubric' => [
+                (string) $c1->id => 55,
+                (string) $c2->id => 45, // Exceeds 40 -> must be clamped to 40!
+            ],
+            'feedback' => 'Analisis NPV baik, interpretasi tajam.',
+        ]));
+
+        $this->actingAs($lecturer)
+            ->post(route('ai.assignment.gradeBulk', $assignment))
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $sub1->refresh();
+        $this->assertEquals(95.0, (float) $sub1->score); // 55 + clamped 40 = 95
+        $this->assertStringContainsString('Analisis NPV baik', (string) $sub1->feedback);
+        $this->assertDatabaseHas('rubric_scores', ['submission_id' => $sub1->id, 'rubric_criterion_id' => $c1->id, 'points' => 55]);
+        $this->assertDatabaseHas('rubric_scores', ['submission_id' => $sub1->id, 'rubric_criterion_id' => $c2->id, 'points' => 40]);
+        $this->assertDatabaseHas('notifications', ['user_id' => $student->id, 'type' => 'grade']);
+
+        // sub2 untouched
+        $this->assertEquals(75.0, (float) $sub2->fresh()->score);
+    }
+
+    public function test_quiz_essay_ai_draft_and_bulk_grading_recalculates_total_score(): void
+    {
+        [$lecturer, $student, $course, $meeting] = $this->setupCourse();
+
+        $quiz = Assignment::create([
+            'course_id' => $course->id,
+            'meeting_id' => $meeting->id,
+            'title' => 'Kuis Campuran PG & Esai',
+            'type' => Assignment::TYPE_KUIS,
+            'delivery_mode' => Assignment::DELIVERY_INTERNAL,
+            'max_score' => 100,
+            'published' => true,
+        ]);
+
+        $qPg = QuizQuestion::create([
+            'assignment_id' => $quiz->id,
+            'type' => QuizQuestion::TYPE_PG,
+            'question' => '1 + 1 = ?',
+            'options' => ['A' => '2', 'B' => '3'],
+            'correct_answer' => 'A',
+            'points' => 20,
+        ]);
+
+        $qEssay1 = QuizQuestion::create([
+            'assignment_id' => $quiz->id,
+            'type' => QuizQuestion::TYPE_ESSAY,
+            'question' => 'Jelaskan konsep inflasi!',
+            'grading_guide' => 'Kenaikan harga barang secara umum dan terus-menerus.',
+            'points' => 50,
+        ]);
+
+        $qEssayEmpty = QuizQuestion::create([
+            'assignment_id' => $quiz->id,
+            'type' => QuizQuestion::TYPE_ESSAY,
+            'question' => 'Sebutkan instrumen kebijakan moneter!',
+            'points' => 30,
+        ]);
+
+        $submission = Submission::create([
+            'assignment_id' => $quiz->id,
+            'user_id' => $student->id,
+            'status' => 'ontime',
+            'started_at' => now()->subMinutes(10),
+            'submitted_at' => now(),
+            'score' => null,
+        ]);
+
+        QuizAnswer::create(['submission_id' => $submission->id, 'quiz_question_id' => $qPg->id, 'answer' => 'A', 'score' => 20]);
+        $ansEssay1 = QuizAnswer::create(['submission_id' => $submission->id, 'quiz_question_id' => $qEssay1->id, 'answer' => 'Inflasi adalah kenaikan harga umum secara terus menerus.', 'score' => null]);
+        $ansEmpty = QuizAnswer::create(['submission_id' => $submission->id, 'quiz_question_id' => $qEssayEmpty->id, 'answer' => '', 'score' => null]);
+
+        $this->bindFakeAi(fn () => json_encode([
+            'items' => [
+                (string) $ansEssay1->id => ['score' => 45, 'comment' => 'Definisi tepat dan jelas.'],
+            ],
+        ]));
+
+        // 1. Draft JSON suggestion on review page
+        $this->actingAs($lecturer)->postJson(route('ai.quiz.gradeEssays', $submission))
+            ->assertOk()
+            ->assertJsonPath('scores.'.$ansEssay1->id, 45)
+            ->assertJsonPath('scores.'.$ansEmpty->id, 0);
+
+        $this->assertNull($submission->fresh()->score);
+
+        // 2. Bulk essay grading persists and recalculates final score: (20 + 45 + 0) / 100 * 100 = 65
+        $this->actingAs($lecturer)
+            ->post(route('ai.quiz.gradeEssaysBulk', $quiz))
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $this->assertEquals(65.0, (float) $submission->fresh()->score);
+        $this->assertDatabaseHas('notifications', ['user_id' => $student->id, 'type' => 'grade']);
+    }
+}

@@ -21,7 +21,14 @@
                 @if (is_null($submission->score))
                     <span class="badge bg-yellow-lt ms-auto">Menunggu penilaian esai</span>
                 @endif
+                @if ($isDosen && $hasEssay && ! $assignment->course->isCompleted() && ($aiEnabled ?? false))
+                    <button type="button" id="btn-ai-essays" class="btn btn-sm {{ is_null($submission->score) ? '' : 'ms-auto' }}"
+                            data-url="{{ route('ai.quiz.gradeEssays', $submission) }}">
+                        <i class="ti ti-sparkles me-1 text-primary"></i>Bantu Nilai Esai (AI)
+                    </button>
+                @endif
             </div>
+            <div id="ai-essay-notice" class="alert d-none mx-3 mb-3 py-2 px-3 small" role="status"></div>
         </div>
 
         <form method="POST" action="{{ route('quizzes.gradeEssays', $submission) }}">
@@ -53,12 +60,16 @@
                                 <div class="border rounded p-2 content-prose" style="white-space:pre-line">{{ $ans?->answer ?: '(kosong)' }}</div>
                             </div>
                             @if ($isDosen)
-                                <div class="row align-items-end">
+                                <div class="row align-items-end g-2">
                                     <div class="col-auto">
                                         <label class="form-label">Skor (0–{{ $q->points }})</label>
                                         <input type="number" step="0.01" min="0" max="{{ $q->points }}" name="scores[{{ $ans?->id }}]"
+                                               id="essay-score-{{ $ans?->id }}"
                                                class="form-control" style="width:120px" value="{{ $ans?->score }}" @disabled(! $ans)>
                                     </div>
+                                    @if ($ans)
+                                        <div class="col"><div id="essay-comment-{{ $ans->id }}" class="small text-secondary d-none"></div></div>
+                                    @endif
                                 </div>
                             @else
                                 <div class="text-secondary small">Skor: {{ is_null($ans?->score) ? 'belum dinilai' : \App\Support\Grades::num($ans->score).' / '.$q->points }}</div>
@@ -77,3 +88,59 @@
     </div>
 </div>
 @endsection
+
+@if ($isDosen && $hasEssay && ($aiEnabled ?? false))
+@push('scripts')
+<script>
+(function () {
+    var btn = document.getElementById('btn-ai-essays');
+    var notice = document.getElementById('ai-essay-notice');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+        var orig = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Menilai esai…';
+        if (notice) { notice.className = 'alert d-none mx-3 mb-3 py-2 px-3 small'; notice.textContent = ''; }
+
+        fetch(btn.dataset.url, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+            },
+        })
+        .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
+        .then(function (res) {
+            var d = res.body || {};
+            if (!d.ok) throw new Error(d.message || 'Gagal meminta penilaian esai AI.');
+            Object.keys(d.scores || {}).forEach(function (aid) {
+                var inp = document.getElementById('essay-score-' + aid);
+                if (inp) inp.value = d.scores[aid];
+            });
+            Object.keys(d.comments || {}).forEach(function (aid) {
+                var c = document.getElementById('essay-comment-' + aid);
+                if (c && d.comments[aid]) {
+                    c.textContent = 'Saran AI: ' + d.comments[aid];
+                    c.classList.remove('d-none');
+                }
+            });
+            if (notice) {
+                notice.className = 'alert alert-info mx-3 mb-3 py-2 px-3 small';
+                notice.textContent = 'Draf skor esai dari AI sudah terisi — silakan periksa lalu klik Simpan Nilai Esai.';
+            }
+        })
+        .catch(function (err) {
+            if (notice) {
+                notice.className = 'alert alert-danger mx-3 mb-3 py-2 px-3 small';
+                notice.textContent = err.message || 'Terjadi kesalahan saat menghubungi AI.';
+            }
+        })
+        .finally(function () {
+            btn.disabled = false;
+            btn.innerHTML = orig;
+        });
+    });
+})();
+</script>
+@endpush
+@endif

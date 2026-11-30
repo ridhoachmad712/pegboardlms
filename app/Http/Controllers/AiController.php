@@ -6,7 +6,10 @@ use App\Http\Controllers\Concerns\ChecksCourseAccess;
 use App\Models\Assignment;
 use App\Models\Material;
 use App\Models\Meeting;
+use App\Models\Submission;
+use App\Services\AiGrader;
 use App\Services\AiService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -172,6 +175,139 @@ class AiController extends Controller
         }
 
         return back()->with('status', count($questions).' soal berhasil dibuat oleh AI.');
+    }
+
+    /** Saran nilai/rubrik + feedback oleh AI untuk 1 pengumpulan tugas (draf JSON untuk Ruang Penilaian). */
+    public function suggestSubmissionGrade(Request $request, Submission $submission, AiGrader $grader): JsonResponse
+    {
+        $submission->load('assignment.course', 'assignment.rubricCriteria');
+        $this->ensureCourseOwner($request, $submission->assignment->course);
+        abort_if($submission->assignment->isQuiz(), 404);
+
+        try {
+            $result = $grader->suggestForSubmission($submission);
+
+            return response()->json(['ok' => true] + $result);
+        } catch (Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /** Nilai massal seluruh pengumpulan tugas yang belum dinilai dengan AI. */
+    public function bulkGradeSubmissions(Request $request, Assignment $assignment, AiGrader $grader): RedirectResponse
+    {
+        $assignment->load('course', 'rubricCriteria');
+        $this->ensureCourseOwner($request, $assignment->course);
+        abort_if($assignment->isQuiz(), 404);
+
+        if (! $grader->isAvailable()) {
+            return back()->with('error', 'Fitur AI belum aktif. Atur provider & API key di Pengaturan → Integrasi AI.');
+        }
+
+        $ungraded = $assignment->submissions()
+            ->whereNotNull('submitted_at')
+            ->whereNull('score')
+            ->limit(50)
+            ->get();
+
+        if ($ungraded->isEmpty()) {
+            return back()->with('status', 'Tidak ada pengumpulan yang menunggu penilaian.');
+        }
+
+        @set_time_limit(180);
+        $graded = 0;
+        $skipped = 0;
+        $lastError = null;
+
+        foreach ($ungraded as $sub) {
+            $sub->setRelation('assignment', $assignment);
+            try {
+                $grader->gradeAndSaveSubmission($sub);
+                $graded++;
+            } catch (Throwable $e) {
+                $skipped++;
+                $lastError = $e->getMessage();
+            }
+        }
+
+        if ($graded === 0 && $skipped > 0) {
+            return back()->with('error', "Tidak ada pengumpulan yang berhasil dinilai AI ({$skipped} dilewati: {$lastError})");
+        }
+
+        $msg = "Penilaian AI selesai: {$graded} pengumpulan berhasil dinilai.";
+        if ($skipped > 0) {
+            $msg .= " {$skipped} dilewati (perlu dinilai manual).";
+        }
+
+        return back()->with('status', $msg);
+    }
+
+    /** Saran skor + catatan AI untuk jawaban esai kuis pada 1 pengerjaan mahasiswa (draf JSON). */
+    public function suggestEssayGrades(Request $request, Submission $submission, AiGrader $grader): JsonResponse
+    {
+        $submission->load('assignment.course', 'assignment.questions', 'answers');
+        $this->ensureCourseOwner($request, $submission->assignment->course);
+        abort_unless($submission->assignment->isInternalQuiz(), 404);
+
+        try {
+            $result = $grader->suggestForQuizEssays($submission, onlyUngraded: false);
+
+            return response()->json(['ok' => true] + $result);
+        } catch (Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /** Nilai massal seluruh jawaban esai kuis yang belum dinilai pada kuis internal. */
+    public function bulkGradeEssays(Request $request, Assignment $assignment, AiGrader $grader): RedirectResponse
+    {
+        $assignment->load('course', 'questions');
+        $this->ensureCourseOwner($request, $assignment->course);
+        abort_unless($assignment->isInternalQuiz(), 404);
+
+        if (! $grader->isAvailable()) {
+            return back()->with('error', 'Fitur AI belum aktif. Atur provider & API key di Pengaturan → Integrasi AI.');
+        }
+
+        $pendingSubs = $assignment->submissions()
+            ->whereNotNull('submitted_at')
+            ->whereNull('score')
+            ->with('answers')
+            ->limit(50)
+            ->get();
+
+        if ($pendingSubs->isEmpty()) {
+            return back()->with('status', 'Tidak ada pengerjaan kuis yang menunggu penilaian esai.');
+        }
+
+        @set_time_limit(180);
+        $graded = 0;
+        $skipped = 0;
+        $lastError = null;
+
+        foreach ($pendingSubs as $sub) {
+            $sub->setRelation('assignment', $assignment);
+            try {
+                if ($grader->gradeAndSaveQuizEssays($sub) > 0) {
+                    $graded++;
+                }
+            } catch (Throwable $e) {
+                $skipped++;
+                $lastError = $e->getMessage();
+            }
+        }
+
+        if ($graded === 0 && $skipped > 0) {
+            return back()->with('error', "Gagal menilai esai via AI: {$lastError}");
+        }
+
+        return back()->with('status', "Penilaian esai AI selesai: {$graded} peserta dinilai".($skipped ? ", {$skipped} dilewati." : '.'));
     }
 
     // ===================== Contoh statis untuk MODE DEMO =====================

@@ -297,10 +297,18 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
         Route::get('/courses/{course}/syllabus/edit', [SyllabusController::class, 'edit'])->name('syllabus.edit');
         Route::put('/courses/{course}/syllabus', [SyllabusController::class, 'update'])->name('syllabus.update');
 
-        // AI (Claude)
+        // AI (Ringkasan, Materi, Soal & Penilaian Tugas/Esai)
         Route::post('/materials/{material}/summarize', [AiController::class, 'summarizeMaterial'])->name('ai.material.summarize');
         Route::post('/meetings/{meeting}/materials/generate', [AiController::class, 'generateMaterial'])->name('ai.material.generate');
         Route::post('/assignments/{assignment}/generate-questions', [AiController::class, 'generateQuestions'])->name('ai.questions.generate');
+        Route::post('/submissions/{submission}/ai-grade', [AiController::class, 'suggestSubmissionGrade'])
+            ->middleware('throttle:20,1')->name('ai.submission.grade');
+        Route::post('/assignments/{assignment}/ai-grade-bulk', [AiController::class, 'bulkGradeSubmissions'])
+            ->middleware('throttle:6,1')->name('ai.assignment.gradeBulk');
+        Route::post('/submissions/{submission}/ai-grade-essays', [AiController::class, 'suggestEssayGrades'])
+            ->middleware('throttle:20,1')->name('ai.quiz.gradeEssays');
+        Route::post('/assignments/{assignment}/ai-grade-essays-bulk', [AiController::class, 'bulkGradeEssays'])
+            ->middleware('throttle:6,1')->name('ai.quiz.gradeEssaysBulk');
 
         // Analitik
         Route::get('/courses/{course}/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');

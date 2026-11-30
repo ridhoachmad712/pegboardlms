@@ -177,6 +177,17 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @if (! $course->isCompleted() && ! \App\Support\Monitoring::active())
+                        <div class="mb-3">
+                            <button type="button" id="btn-ai-grade" class="btn btn-sm w-100"
+                                    data-url="{{ route('ai.submission.grade', $submission) }}"
+                                    @disabled(! ($aiEnabled ?? false))
+                                    @if (! ($aiEnabled ?? false)) title="Aktifkan provider & API key di Pengaturan → Integrasi AI" @endif>
+                                <i class="ti ti-sparkles me-1 text-primary"></i>Bantu Nilai dengan AI (Draf)
+                            </button>
+                            <div id="ai-grade-notice" class="alert d-none mt-2 mb-0 py-2 px-3 small" role="status"></div>
+                        </div>
+                    @endif
                     @if ($hasRubric)
                         <label class="form-label">Rubrik <span class="text-secondary fw-normal">(nilai dihitung otomatis)</span></label>
                         @foreach ($assignment->rubricCriteria as $crit)
@@ -292,6 +303,66 @@
     }
     inputs.forEach(function (i) { i.addEventListener('input', recalc); });
     recalc();
+
+    // Asisten Penilaian AI (mengisi draf nilai/rubrik & feedback tanpa langsung menyimpan).
+    var aiBtn = document.getElementById('btn-ai-grade');
+    var aiNotice = document.getElementById('ai-grade-notice');
+    if (aiBtn) {
+        aiBtn.addEventListener('click', function () {
+            var origHtml = aiBtn.innerHTML;
+            aiBtn.disabled = true;
+            aiBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Menganalisis jawaban…';
+            if (aiNotice) { aiNotice.className = 'alert d-none mt-2 mb-0 py-2 px-3 small'; aiNotice.textContent = ''; }
+
+            fetch(aiBtn.dataset.url, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                },
+            })
+            .then(function (res) { return res.json().then(function (body) { return { status: res.status, body: body }; }); })
+            .then(function (res) {
+                var d = res.body || {};
+                if (!d.ok) {
+                    throw new Error(d.message || 'Gagal meminta saran penilaian AI.');
+                }
+
+                if (d.rubric && Object.keys(d.rubric).length > 0) {
+                    Object.keys(d.rubric).forEach(function (critId) {
+                        var el = document.getElementById('rubric-' + critId);
+                        if (el) el.value = d.rubric[critId];
+                    });
+                    recalc();
+                } else {
+                    var scoreEl = document.getElementById('score');
+                    if (scoreEl && d.score !== undefined) scoreEl.value = d.score;
+                }
+
+                var fbEl = document.getElementById('feedback');
+                if (fbEl && d.feedback) fbEl.value = d.feedback;
+                dirty = true;
+
+                if (aiNotice) {
+                    var hasWarn = Array.isArray(d.warnings) && d.warnings.length > 0;
+                    aiNotice.className = 'alert ' + (hasWarn ? 'alert-warning' : 'alert-info') + ' mt-2 mb-0 py-2 px-3 small';
+                    aiNotice.textContent = hasWarn
+                        ? 'Draf AI terisi. Perhatian: ' + d.warnings.join(' ')
+                        : 'Draf nilai & feedback AI terisi — silakan periksa lalu klik Simpan.';
+                }
+            })
+            .catch(function (err) {
+                if (aiNotice) {
+                    aiNotice.className = 'alert alert-danger mt-2 mb-0 py-2 px-3 small';
+                    aiNotice.textContent = err.message || 'Terjadi kesalahan saat menghubungi AI.';
+                }
+            })
+            .finally(function () {
+                aiBtn.disabled = false;
+                aiBtn.innerHTML = origHtml;
+            });
+        });
+    }
 })();
 </script>
 @endpush

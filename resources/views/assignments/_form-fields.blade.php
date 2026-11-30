@@ -67,6 +67,22 @@
     @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
 </div>
 
+<?php $hasGuide = filled(old('grading_guide', $assignment->grading_guide ?? '')); ?>
+<details class="border rounded-3 p-3 mb-3" x-show="deliveryMode !== 'external'" @if ($hasGuide) open @endif>
+    <summary class="d-flex align-items-center justify-content-between fw-semibold" style="cursor:pointer;list-style:none;">
+        <div>
+            <div><i class="ti ti-sparkles me-1 text-primary"></i>Pedoman Penilaian / Kunci Jawaban AI <span class="badge bg-secondary-lt ms-1">Rahasia Dosen</span></div>
+            <div class="text-secondary small fw-normal mt-1">Acuan poin penting atau kunci jawaban untuk asisten penilaian AI. Tidak pernah ditampilkan ke mahasiswa.</div>
+        </div>
+        <i class="ti ti-chevron-down text-secondary ms-2"></i>
+    </summary>
+    <div class="pt-3 mt-2 border-top">
+        <textarea name="grading_guide" class="form-control @error('grading_guide') is-invalid @enderror" rows="4"
+                  placeholder="Contoh: 1) Menjelaskan definisi rasio likuiditas (30 poin), 2) Menghitung Current Ratio dengan tepat = 1,85 (40 poin), 3) Memberi kesimpulan kelayakan kredit (30 poin).">{{ old('grading_guide', $assignment->grading_guide ?? '') }}</textarea>
+        @error('grading_guide')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    </div>
+</details>
+
 @if ($type !== 'kuis')
     <div class="mb-3" x-data="{ fileName: '' }">
         <label for="instruction-file" class="form-label">Lampiran Instruksi <span class="text-secondary">(opsional)</span></label>
