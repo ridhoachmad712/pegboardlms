@@ -459,4 +459,79 @@ class AiGradingTest extends TestCase
         $this->assertSame(2, $attempts);
         $this->assertEquals(94.0, (float) $submission->fresh()->score);
     }
+
+    public function test_score_bounds_60_to_100_ontime_and_60_to_85_when_late(): void
+    {
+        [$lecturer, $student, $course, $meeting] = $this->setupCourse();
+        $studentLate = User::factory()->create(['role' => User::ROLE_MAHASISWA, 'nim_nip' => '210901099']);
+        $course->students()->attach($studentLate->id, ['enrolled_at' => now()]);
+
+        $assignment = Assignment::create([
+            'course_id' => $course->id,
+            'meeting_id' => $meeting->id,
+            'title' => 'Analisis Pasar',
+            'type' => Assignment::TYPE_TUGAS,
+            'submission_mode' => Assignment::SUBMISSION_TEXT,
+            'mode' => Assignment::MODE_INDIVIDU,
+            'deadline' => now()->subDay(),
+            'max_score' => 100,
+            'published' => true,
+        ]);
+
+        $subOntime = Submission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student->id,
+            'answer_text' => 'Pembahasan singkat tentang permintaan pasar.',
+            'status' => 'ontime',
+            'submitted_at' => now()->subDays(2),
+        ]);
+
+        $subLate = Submission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $studentLate->id,
+            'answer_text' => 'Analisis permintaan dan penawaran sangat lengkap.',
+            'status' => 'late',
+            'submitted_at' => now(),
+        ]);
+
+        // 1. Tepat waktu & relevan tapi AI memberi 45 -> otomatis dinaikkan ke batas bawah 60
+        $this->bindFakeAi(fn () => json_encode(['relevant' => true, 'score' => 45, 'feedback' => 'Masih perlu diperdalam.']));
+        $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $subOntime))
+            ->assertOk()
+            ->assertJsonPath('score', 60);
+
+        // 2. Tepat waktu & benar-benar tidak relevan -> boleh di bawah 60 (mis. 25)
+        $this->bindFakeAi(fn () => json_encode(['relevant' => false, 'score' => 25, 'feedback' => 'Berkas tidak sesuai mata kuliah.']));
+        $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $subOntime))
+            ->assertOk()
+            ->assertJsonPath('score', 25);
+
+        // 3. Terlambat & relevan dengan nilai AI 96 -> otomatis dibatasi maksimal 85
+        $this->bindFakeAi(fn () => json_encode(['relevant' => true, 'score' => 96, 'feedback' => 'Isi sangat baik, namun terlambat.']));
+        $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $subLate))
+            ->assertOk()
+            ->assertJsonPath('score', 85);
+
+        // 4. Terlambat & relevan dengan nilai AI 48 -> tetap minimal 60
+        $this->bindFakeAi(fn () => json_encode(['relevant' => true, 'score' => 48, 'feedback' => 'Cukup relevan, terlambat.']));
+        $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $subLate))
+            ->assertOk()
+            ->assertJsonPath('score', 60);
+
+        // 5. Terlambat dengan rubrik (55 + 40 = 95) -> disekalakan proporsional ke total 85
+        $c1 = RubricCriterion::create(['assignment_id' => $assignment->id, 'name' => 'Materi', 'max_points' => 60, 'position' => 1]);
+        $c2 = RubricCriterion::create(['assignment_id' => $assignment->id, 'name' => 'Analisis', 'max_points' => 40, 'position' => 2]);
+        $this->bindFakeAi(fn () => json_encode([
+            'relevant' => true,
+            'rubric' => [(string) $c1->id => 55, (string) $c2->id => 40],
+            'feedback' => 'Lengkap tetapi terlambat.',
+        ]));
+        $resp = $this->actingAs($lecturer)->postJson(route('ai.submission.grade', $subLate))
+            ->assertOk()
+            ->assertJsonPath('score', 85);
+        $rubric = $resp->json('rubric');
+        $this->assertEquals(85.0, round(array_sum($rubric), 2));
+        $this->assertLessThanOrEqual(60.0, $rubric[$c1->id]);
+        $this->assertLessThanOrEqual(40.0, $rubric[$c2->id]);
+    }
 }

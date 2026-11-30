@@ -42,8 +42,11 @@ class AiGrader
             $warnings[] = 'Sebagian berkas tidak dapat diekstrak teksnya secara otomatis: '.implode(', ', $extracted['unreadable']).'. Periksa berkas tersebut secara manual.';
         }
 
+        $isLate = $submission->isLate()
+            || ($assignment->deadline !== null && $submission->submitted_at !== null && $submission->submitted_at->gt($assignment->deadline));
+
         if (config('demo.enabled')) {
-            return $this->demoSubmissionSuggestion($assignment, $criteria, $warnings);
+            return $this->demoSubmissionSuggestion($assignment, $criteria, $warnings, $isLate);
         }
 
         if (! $this->ai->isConfigured()) {
@@ -65,6 +68,7 @@ class AiGrader
             'instruction_text' => DocumentTextExtractor::extractAssignmentInstruction($assignment),
             'grading_guide' => $assignment->grading_guide,
             'max_score' => (float) $assignment->max_score,
+            'is_late' => $isLate,
             'criteria' => $criteria,
             'submission_text' => $extracted['text'],
             'attachments' => $extracted['attachments'],
@@ -258,21 +262,23 @@ class AiGrader
      * @param  list<string>  $warnings
      * @return array{score: float, rubric: array<int, float>, feedback: string, warnings: list<string>}
      */
-    private function demoSubmissionSuggestion(Assignment $assignment, array $criteria, array $warnings): array
+    private function demoSubmissionSuggestion(Assignment $assignment, array $criteria, array $warnings, bool $isLate = false): array
     {
         $maxScore = (float) $assignment->max_score;
+        $ratio = $isLate ? 0.78 : 0.85;
+        $cap = $isLate ? round($maxScore * 0.85, 2) : $maxScore;
         $rubric = [];
 
         if (! empty($criteria)) {
             $sum = 0.0;
             foreach ($criteria as $c) {
-                $pts = round($c['max_points'] * 0.85, 2);
+                $pts = round($c['max_points'] * $ratio, 2);
                 $rubric[$c['id']] = $pts;
                 $sum += $pts;
             }
-            $score = round(min($sum, $maxScore), 2);
+            $score = round(min($sum, $cap), 2);
         } else {
-            $score = round($maxScore * 0.85, 2);
+            $score = round(min($maxScore * $ratio, $cap), 2);
         }
 
         return [
