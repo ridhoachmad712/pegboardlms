@@ -272,10 +272,54 @@ class AiService
 
         $data = json_decode($clean, true);
         if (! is_array($data)) {
+            $repaired = $this->repairJsonString($clean);
+            $data = json_decode($repaired, true);
+        }
+        if (! is_array($data)) {
             throw new RuntimeException($errorMessage);
         }
 
         return $data;
+    }
+
+    /** Perbaiki karakter baris baru mentah di dalam string JSON & koma menggantung dari keluaran LLM. */
+    private function repairJsonString(string $json): string
+    {
+        $out = '';
+        $inString = false;
+        $escape = false;
+        $len = strlen($json);
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $json[$i];
+            if ($inString) {
+                if ($escape) {
+                    $out .= $ch;
+                    $escape = false;
+                } elseif ($ch === '\\') {
+                    $out .= $ch;
+                    $escape = true;
+                } elseif ($ch === '"') {
+                    $out .= $ch;
+                    $inString = false;
+                } elseif ($ch === "\n") {
+                    $out .= '\\n';
+                } elseif ($ch === "\r") {
+                    $out .= '\\r';
+                } elseif ($ch === "\t") {
+                    $out .= '\\t';
+                } else {
+                    $out .= $ch;
+                }
+            } else {
+                if ($ch === '"') {
+                    $inString = true;
+                }
+                $out .= $ch;
+            }
+        }
+
+        return (string) preg_replace('/,\s*([}\]])/', '$1', $out);
     }
 
     /** @return array<int, array> */

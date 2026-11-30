@@ -8,12 +8,15 @@ use App\Models\Meeting;
 use App\Models\QuizAnswer;
 use App\Models\QuizQuestion;
 use App\Models\RubricCriterion;
+use App\Models\Setting;
 use App\Models\Submission;
 use App\Models\User;
 use App\Services\Ai\AiProvider;
+use App\Services\Ai\AiProviderFactory;
 use App\Services\AiService;
 use App\Support\DocumentTextExtractor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 use ZipArchive;
@@ -320,5 +323,51 @@ class AiGradingTest extends TestCase
 
         $this->assertEquals(65.0, (float) $submission->fresh()->score);
         $this->assertDatabaseHas('notifications', ['user_id' => $student->id, 'type' => 'grade']);
+    }
+
+    public function test_gemini_25_thinking_parts_provider_autofallback_and_multiline_json_repair(): void
+    {
+        // Bila admin menyimpan key Gemini tetapi ai_provider masih tertinggal di anthropic (tanpa key),
+        // AiProviderFactory otomatis memilih gemini yang sudah terkonfigurasi.
+        Setting::put('ai_enabled', '1');
+        Setting::put('ai_provider', 'anthropic');
+        Setting::put('ai_model_gemini', 'gemini-2.5-flash');
+        Setting::putSecret('ai_key_gemini', 'AIzaFakeKey123');
+
+        $this->assertSame('gemini', AiProviderFactory::active());
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => function ($request) {
+                $genCfg = $request['generationConfig'] ?? [];
+                $this->assertGreaterThanOrEqual(3800, $genCfg['maxOutputTokens'] ?? 0);
+                $this->assertSame(512, $genCfg['thinkingConfig']['thinkingBudget'] ?? null);
+
+                // Simulasikan Gemini 2.5 mengembalikan blok thought + teks JSON dengan newline mentah di dalam string
+                return Http::response([
+                    'candidates' => [[
+                        'finishReason' => 'STOP',
+                        'content' => [
+                            'parts' => [
+                                ['thought' => true, 'text' => 'Mari evaluasi jawaban mahasiswa ini terlebih dahulu...'],
+                                ['text' => "{\n\"score\": 91,\n\"feedback\": \"Kelebihan:\n- Konsep sangat jelas\n- Contoh relevan\",\n}"],
+                            ],
+                        ],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        $ai = app(AiService::class);
+        $this->assertTrue($ai->isConfigured());
+
+        $graded = $ai->gradeSubmission([
+            'course' => 'Ekonomi Makro',
+            'title' => 'Analisis Kebijakan Fiskal',
+            'max_score' => 100,
+            'submission_text' => 'Kebijakan fiskal ekspansif meningkatkan belanja pemerintah.',
+        ]);
+
+        $this->assertEquals(91.0, $graded['score']);
+        $this->assertStringContainsString('Konsep sangat jelas', $graded['feedback']);
     }
 }

@@ -17,7 +17,7 @@
                         <input type="checkbox" name="ai_enabled" value="1" class="form-check-input" @checked($aiEnabled)>
                         <span class="form-check-label fw-bold">Aktifkan Integrasi AI</span>
                     </label>
-                    <small class="form-hint">Jika dimatikan, fitur AI (<strong>Ringkasan AI</strong> &amp; <strong>Materi AI</strong>) disembunyikan di seluruh aplikasi dan tidak dapat dipanggil.</small>
+                    <small class="form-hint">Jika dimatikan, seluruh fitur AI (<strong>Ringkasan AI</strong>, <strong>Materi AI</strong>, <strong>Soal AI</strong>, &amp; <strong>Penilaian AI</strong>) disembunyikan/dinonaktifkan di seluruh aplikasi.</small>
                 </div>
 
                 <hr class="my-3">

@@ -133,7 +133,8 @@ class SettingController extends Controller
         ]);
 
         Setting::put('ai_enabled', $request->boolean('ai_enabled') ? '1' : '0');
-        Setting::put('ai_provider', $request->input('ai_provider'));
+        $chosenProvider = (string) $request->input('ai_provider');
+        $justFilledProvider = null;
 
         foreach (['anthropic', 'openai', 'gemini'] as $p) {
             Setting::put('ai_model_'.$p, $request->input('model_'.$p));
@@ -142,11 +143,30 @@ class SettingController extends Controller
                 Setting::put('ai_key_'.$p, '');
             } elseif (! empty(trim((string) $request->input('key_'.$p, '')))) {
                 Setting::putSecret('ai_key_'.$p, trim($request->input('key_'.$p)));
+                $justFilledProvider ??= $p;
             }
         }
 
+        // Bila admin mengisi API key pada provider lain dan lupa mengganti dropdown Provider Aktif yang masih kosong, sesuaikan otomatis.
+        if (! \App\Services\Ai\AiProviderFactory::hasKey($chosenProvider)) {
+            if ($justFilledProvider) {
+                $chosenProvider = $justFilledProvider;
+            } else {
+                foreach (['gemini', 'openai', 'anthropic'] as $candidate) {
+                    if (\App\Services\Ai\AiProviderFactory::hasKey($candidate)) {
+                        $chosenProvider = $candidate;
+                        break;
+                    }
+                }
+            }
+        }
+        Setting::put('ai_provider', $chosenProvider);
+
         if ($request->input('action') === 'test') {
             $result = app(\App\Services\AiService::class)->testConnection();
+            if ($result['ok'] && ! $request->boolean('ai_enabled')) {
+                return back()->with('error', $result['message'].' Namun sakelar "Aktifkan Integrasi AI" masih mati — nyalakan agar tombol AI aktif untuk dosen.');
+            }
 
             return back()->with($result['ok'] ? 'status' : 'error', $result['message']);
         }

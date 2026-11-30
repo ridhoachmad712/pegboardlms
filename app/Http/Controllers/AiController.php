@@ -208,7 +208,6 @@ class AiController extends Controller
         }
 
         $ungraded = $assignment->submissions()
-            ->whereNotNull('submitted_at')
             ->whereNull('score')
             ->limit(50)
             ->get();

@@ -21,9 +21,11 @@
                 @if (is_null($submission->score))
                     <span class="badge bg-yellow-lt ms-auto">Menunggu penilaian esai</span>
                 @endif
-                @if ($isDosen && $hasEssay && ! $assignment->course->isCompleted() && ($aiEnabled ?? false))
+                @if ($isDosen && $hasEssay && ! $assignment->course->isCompleted() && ! \App\Support\Monitoring::active())
                     <button type="button" id="btn-ai-essays" class="btn btn-sm {{ is_null($submission->score) ? '' : 'ms-auto' }}"
-                            data-url="{{ route('ai.quiz.gradeEssays', $submission) }}">
+                            data-url="{{ route('ai.quiz.gradeEssays', $submission) }}"
+                            @disabled(! ($aiEnabled ?? false))
+                            @if (! ($aiEnabled ?? false)) title="Aktifkan provider & API key di Pengaturan → Integrasi AI" @endif>
                         <i class="ti ti-sparkles me-1 text-primary"></i>Bantu Nilai Esai (AI)
                     </button>
                 @endif
@@ -109,7 +111,19 @@
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
             },
         })
-        .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
+        .then(function (r) {
+            return r.text().then(function (txt) {
+                var body = null;
+                try { body = txt ? JSON.parse(txt) : null; } catch (e) {}
+                if (!body) {
+                    if (r.status === 404) throw new Error('Rute penilaian AI belum ditemukan (404). Pastikan git pull & php artisan optimize:clear sudah dijalankan di server.');
+                    if (r.status === 419) throw new Error('Sesi halaman kedaluwarsa (419). Silakan muat ulang halaman ini.');
+                    if (r.status === 429) throw new Error('Batas permintaan AI per menit tercapai (429). Tunggu sebentar lalu coba lagi.');
+                    throw new Error('Server mengembalikan respons tidak terduga (HTTP ' + r.status + ').');
+                }
+                return { status: r.status, body: body };
+            });
+        })
         .then(function (res) {
             var d = res.body || {};
             if (!d.ok) throw new Error(d.message || 'Gagal meminta penilaian esai AI.');

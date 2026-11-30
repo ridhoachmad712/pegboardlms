@@ -38,12 +38,33 @@ class AiProviderFactory
         ];
     }
 
-    /** Provider yang sedang aktif. */
+    /** Provider yang sedang aktif (otomatis beralih ke provider yang punya API key bila pilihan belum terisi). */
     public static function active(): string
     {
-        $p = Setting::get('ai_provider');
+        $saved = Setting::get('ai_provider');
+        if ($saved && array_key_exists($saved, self::labels()) && self::hasKey($saved)) {
+            return $saved;
+        }
 
-        return array_key_exists((string) $p, self::labels()) ? $p : 'anthropic';
+        foreach (['gemini', 'openai', 'anthropic'] as $candidate) {
+            if (self::hasKey($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return array_key_exists((string) $saved, self::labels()) ? (string) $saved : 'anthropic';
+    }
+
+    public static function hasKey(string $provider): bool
+    {
+        return match ($provider) {
+            'gemini' => ! empty(Setting::secret('ai_key_gemini')) || ! empty(config('services.gemini.key')),
+            'openai' => ! empty(Setting::secret('ai_key_openai')) || ! empty(config('services.openai.key')),
+            'anthropic' => ! empty(Setting::secret('ai_key_anthropic'))
+                || ! empty(Setting::secret('ai_api_key'))
+                || ! empty(config('services.anthropic.key')),
+            default => false,
+        };
     }
 
     public static function make(?string $name = null): AiProvider

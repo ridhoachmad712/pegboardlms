@@ -321,7 +321,19 @@
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
                 },
             })
-            .then(function (res) { return res.json().then(function (body) { return { status: res.status, body: body }; }); })
+            .then(function (res) {
+                return res.text().then(function (txt) {
+                    var body = null;
+                    try { body = txt ? JSON.parse(txt) : null; } catch (e) {}
+                    if (!body) {
+                        if (res.status === 404) throw new Error('Rute penilaian AI belum ditemukan (404). Pastikan git pull & php artisan optimize:clear sudah dijalankan di server.');
+                        if (res.status === 419) throw new Error('Sesi halaman kedaluwarsa (419). Silakan muat ulang halaman ini.');
+                        if (res.status === 429) throw new Error('Batas permintaan AI per menit tercapai (429). Tunggu sebentar lalu coba lagi.');
+                        throw new Error('Server mengembalikan respons tidak terduga (HTTP ' + res.status + ').');
+                    }
+                    return { status: res.status, body: body };
+                });
+            })
             .then(function (res) {
                 var d = res.body || {};
                 if (!d.ok) {

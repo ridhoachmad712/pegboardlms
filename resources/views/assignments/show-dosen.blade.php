@@ -17,12 +17,22 @@
         @if ($submissions->isNotEmpty())
             <a href="{{ route('grading.show', $assignment) }}" class="btn btn-primary"><i class="ti ti-checkup-list me-1"></i>Mulai menilai</a>
         @endif
-        @if (! $assignment->course->isCompleted() && $ungradedCount > 0 && ($aiEnabled ?? false))
-            <form method="POST" action="{{ route('ai.assignment.gradeBulk', $assignment) }}"
-                  data-confirm="Nilai otomatis {{ $ungradedCount }} pengumpulan yang belum dinilai menggunakan AI? Nilai & feedback akan langsung disimpan (tetap bisa Anda ubah kapan saja).">
-                @csrf
-                <button class="btn" data-loading="Menilai dengan AI…"><i class="ti ti-sparkles me-1 text-primary"></i>Nilai AI ({{ $ungradedCount }})</button>
-            </form>
+        @if (! $assignment->course->isCompleted() && ! \App\Support\Monitoring::active() && $submissions->isNotEmpty())
+            @if (($aiEnabled ?? false) && $ungradedCount > 0)
+                <form method="POST" action="{{ route('ai.assignment.gradeBulk', $assignment) }}"
+                      data-confirm="Nilai otomatis {{ $ungradedCount }} pengumpulan yang belum dinilai menggunakan AI? Nilai & feedback akan langsung disimpan (tetap bisa Anda ubah kapan saja).">
+                    @csrf
+                    <button class="btn" data-loading="Menilai dengan AI…"><i class="ti ti-sparkles me-1 text-primary"></i>Nilai AI ({{ $ungradedCount }})</button>
+                </form>
+            @elseif (! ($aiEnabled ?? false))
+                <span class="d-inline-block" data-bs-toggle="tooltip" title="Atur provider & API key terlebih dahulu di menu Admin → Integrasi AI">
+                    <button type="button" class="btn" disabled><i class="ti ti-sparkles me-1 text-secondary"></i>Nilai AI</button>
+                </span>
+            @else
+                <span class="d-inline-block" data-bs-toggle="tooltip" title="Semua pengumpulan sudah dinilai. Klik 'Mulai menilai' atau 'Ubah nilai' untuk memakai asisten AI per mahasiswa.">
+                    <button type="button" class="btn" disabled><i class="ti ti-sparkles me-1 text-secondary"></i>Nilai AI (0)</button>
+                </span>
+            @endif
         @endif
         <button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#modal-rubrik">
             <i class="ti ti-list-check me-1"></i>Rubrik

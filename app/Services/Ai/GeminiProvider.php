@@ -37,12 +37,21 @@ class GeminiProvider implements AiProvider
 
         $url = $this->baseUrl.'/v1beta/models/'.$this->model.':generateContent';
 
+        $is25 = str_starts_with($this->model, 'gemini-2.5');
+        $genConfig = [
+            // Model seri 2.5 menghitung thinking token di dalam maxOutputTokens; beri ruang ekstra agar JSON tidak terpotong.
+            'maxOutputTokens' => $is25 ? max($maxTokens + 2048, 4096) : $maxTokens,
+        ];
+        if (str_starts_with($this->model, 'gemini-2.5-flash')) {
+            $genConfig['thinkingConfig'] = ['thinkingBudget' => 512];
+        }
+
         $response = Http::withHeaders(['content-type' => 'application/json'])
             ->timeout(60)
             ->post($url.'?key='.urlencode($this->key), [
                 'systemInstruction' => ['parts' => [['text' => $system]]],
                 'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-                'generationConfig' => ['maxOutputTokens' => $maxTokens],
+                'generationConfig' => $genConfig,
             ]);
 
         if ($response->failed()) {
@@ -50,8 +59,20 @@ class GeminiProvider implements AiProvider
             throw new RuntimeException('Gemini error ('.$response->status().'): '.$msg);
         }
 
-        return collect($response->json('candidates.0.content.parts', []))
-            ->pluck('text')->implode("\n");
+        $text = collect($response->json('candidates.0.content.parts', []))
+            ->reject(fn ($part) => is_array($part) && ! empty($part['thought']))
+            ->pluck('text')
+            ->filter(fn ($t) => is_string($t) && $t !== '')
+            ->implode("\n");
+
+        if (trim($text) === '') {
+            $reason = $response->json('candidates.0.finishReason')
+                ?? $response->json('promptFeedback.blockReason')
+                ?? 'respons kosong';
+            throw new RuntimeException('Gemini tidak mengembalikan teks ('.$reason.').');
+        }
+
+        return $text;
     }
 
     public function testConnection(): array
@@ -60,7 +81,7 @@ class GeminiProvider implements AiProvider
             return ['ok' => false, 'message' => 'API key Gemini belum diisi.'];
         }
         try {
-            $this->complete('You are an assistant.', 'ping', 8);
+            $this->complete('You are an assistant.', 'Balas dengan satu kata: OK', 64);
 
             return ['ok' => true, 'message' => 'Koneksi Gemini berhasil — model "'.$this->model.'" aktif.'];
         } catch (\Throwable $e) {
