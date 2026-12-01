@@ -1,4 +1,4 @@
-const CACHE='pegboard-static-v6';
+const CACHE='pegboard-static-v7';
 const STATIC=['/offline.html','/favicon.svg','/tabler/css/tabler.min.css','/tabler/css/tabler-icons.min.css','/tabler/js/tabler.min.js','/js/alpine.min.js'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(STATIC)));self.skipWaiting();});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))));self.clients.claim();});

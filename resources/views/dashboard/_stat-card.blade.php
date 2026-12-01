@@ -19,7 +19,7 @@
     <div class="v3-kpi">
         <div class="v3-kpi__top">
             <span class="text-truncate">{{ $label }}</span>
-            <i class="ti {{ $icon }} text-{{ $color }} flex-shrink-0" style="opacity:1;"></i>
+            <x-icon :name="$icon" class="text-{{ $color }} flex-shrink-0" style="opacity:1;" />
         </div>
         <div class="v3-kpi__mid">
             <span class="v3-kpi__val">{{ $value }}</span>

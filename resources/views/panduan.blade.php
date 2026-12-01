@@ -59,7 +59,7 @@
                 <ul class="steps steps-vertical">
                     @foreach ($steps as $i => [$icon, $title, $desc])
                         <li class="step-item">
-                            <div class="h4 m-0"><i class="ti {{ $icon }} me-2 text-primary"></i>{{ $i + 1 }}. {{ $title }}</div>
+                            <div class="h4 m-0"><x-icon :name="$icon" class="me-2 text-primary" />{{ $i + 1 }}. {{ $title }}</div>
                             <div class="text-secondary">{{ $desc }}</div>
                         </li>
                     @endforeach

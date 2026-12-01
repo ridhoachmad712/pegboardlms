@@ -32,4 +32,4 @@
     }
 @endphp
 
-<span {{ $attributes->merge(['class' => 'badge bg-'.$color.'-lt']) }}><i class="ti {{ $icon }} me-1"></i>{{ $label }}</span>
+<span {{ $attributes->merge(['class' => 'badge bg-'.$color.'-lt']) }}><x-icon :name="$icon" class="me-1" />{{ $label }}</span>

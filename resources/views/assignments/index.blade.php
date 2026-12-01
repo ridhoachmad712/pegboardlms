@@ -36,7 +36,7 @@
                 @foreach ($assignmentTabs as [$tabKey, $tabLabel, $items, $tabColor, $tabIcon])
                     @if ($items->isNotEmpty())
                         <button type="button" class="assignment-tab" :class="tab === '{{ $tabKey }}' ? 'active' : ''" @click="tab = '{{ $tabKey }}'" role="tab" :aria-selected="tab === '{{ $tabKey }}'">
-                            <i class="ti {{ $tabIcon }}"></i><span>{{ $tabLabel }}</span><span class="badge bg-{{ $tabColor }}-lt">{{ $items->count() }}</span>
+                            <x-icon :name="$tabIcon" /><span>{{ $tabLabel }}</span><span class="badge bg-{{ $tabColor }}-lt">{{ $items->count() }}</span>
                         </button>
                     @endif
                 @endforeach
@@ -51,7 +51,7 @@
                                     @php($sub = $mySubs[$a->id] ?? null)
                                     @php($learningStatus = $sub?->isGraded() ? 'graded' : ($sub?->submitted_at ? ($sub->isLate() ? 'late' : 'submitted') : ($a->isPastDeadline() ? 'overdue' : 'not_started')))
                                     <a href="{{ route('assignments.show', $a) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
-                                        <span class="avatar bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt flex-shrink-0"><i class="ti {{ $a->isQuiz() ? 'ti-help-circle' : 'ti-file-text' }}"></i></span>
+                                        <span class="avatar bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt flex-shrink-0"><x-icon :name="$a->isQuiz() ? 'ti-help-circle' : 'ti-file-text'" /></span>
                                         <div class="min-w-0 flex-fill">
                                             <div class="d-flex align-items-start gap-1"><span class="fw-bold line-clamp-2">{{ $a->title }}</span>@if($a->isGroup())<i class="ti ti-users text-secondary flex-shrink-0 mt-1" title="Tugas kelompok" aria-label="Tugas kelompok"></i>@endif</div>
                                             <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
@@ -83,7 +83,7 @@
                 <div class="card card-lift h-100 d-flex flex-column">
                     <div class="card-body flex-fill">
                         <div class="d-flex align-items-start gap-3">
-                            <span class="avatar bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt flex-shrink-0"><i class="ti {{ $a->isQuiz() ? 'ti-help-circle' : 'ti-file-text' }} fs-2"></i></span>
+                            <span class="avatar bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt flex-shrink-0"><x-icon :name="$a->isQuiz() ? 'ti-help-circle' : 'ti-file-text'" :size="22" /></span>
                             <div class="min-w-0 flex-fill">
                                 <div class="d-flex align-items-start gap-2">
                                     <a href="{{ route('assignments.show', $a) }}" class="fw-bold text-reset text-decoration-none line-clamp-2 flex-fill">{{ $a->title }}</a>

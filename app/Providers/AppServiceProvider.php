@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Support\HairlineIcons;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -85,6 +87,27 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->registerActivityLogging();
+        $this->registerHairlineIconCompiler();
+    }
+
+    /** Ubah seluruh ikon statis Tabler (<i class="ti ti-..."></i>) di Blade menjadi SVG Hairline Icons saat kompilasi. */
+    private function registerHairlineIconCompiler(): void
+    {
+        Blade::prepareStringsForCompilationUsing(function (string $template): string {
+            if (! str_contains($template, 'ti-') || str_contains($template, '@page') || str_contains($template, 'dompdf')) {
+                return $template;
+            }
+
+            return (string) preg_replace_callback(
+                '/<i\s+class="ti\s+ti-([a-z0-9-]+)([^"{}]*)"([^>{}]*)><\/i>/',
+                static fn (array $m): string => '{!! \\'.HairlineIcons::class.'::fromTabler('
+                    .var_export('ti-'.$m[1], true).', '
+                    .var_export(trim($m[2]), true).', '
+                    .var_export(trim($m[3]), true)
+                    .') !!}',
+                $template,
+            );
+        });
     }
 
     /** Catat otomatis pembuatan & penghapusan entitas penting (riwayat aktivitas). */

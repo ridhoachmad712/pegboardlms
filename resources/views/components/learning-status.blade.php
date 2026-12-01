@@ -12,4 +12,4 @@
     'locked' => ['Belum dibuka', 'secondary', 'ti-lock'],
 ])
 @php([$label, $color, $icon] = $map[$status] ?? [$status, 'secondary', 'ti-info-circle'])
-<span {{ $attributes->class("badge bg-{$color}-lt learning-status") }}><i class="ti {{ $icon }} me-1"></i>{{ $label }}</span>
+<span {{ $attributes->class("badge bg-{$color}-lt learning-status") }}><x-icon :name="$icon" class="me-1" />{{ $label }}</span>

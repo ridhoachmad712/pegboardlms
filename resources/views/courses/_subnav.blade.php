@@ -29,16 +29,16 @@
             <div class="course-mobile-menu">
                 @foreach (array_slice($subnav, 1) as [$route, $icon, $label, $params, $patterns])
                     <a class="course-mobile-menu__item" href="{{ route($route, $params) }}">
-                        <i class="ti {{ $icon }}"></i><span>{{ $label }}</span>
+                        <x-icon :name="$icon" :active="request()->routeIs($patterns)" /><span>{{ $label }}</span>
                     </a>
                 @endforeach
             </div>
         @else
             <div class="course-app-bar mb-0">
-                <a href="{{ route('courses.show', $course) }}" class="course-app-bar__back" aria-label="Kembali ke {{ $course->name }}"><i class="ti ti-chevron-left"></i></a>
+                <a href="{{ route('courses.show', $course) }}" class="course-app-bar__back" aria-label="Kembali ke {{ $course->name }}"><x-icon name="chevron-left" /></a>
                 <div class="dropdown flex-fill min-w-0">
                     <button class="course-app-bar__menu dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <span class="course-app-bar__icon"><i class="ti {{ $activeItem[1] }}"></i></span>
+                        <span class="course-app-bar__icon"><x-icon :name="$activeItem[1]" :solid="true" /></span>
                         <span class="min-w-0 me-auto text-start">
                             <span class="course-app-bar__title text-truncate">{{ $activeItem[2] }}</span>
                             <span class="course-app-bar__course text-truncate">{{ $course->name }}</span>
@@ -47,7 +47,7 @@
                     <div class="dropdown-menu w-100">
                         @foreach ($subnav as [$route, $icon, $label, $params, $patterns])
                             <a class="dropdown-item d-flex align-items-center {{ request()->routeIs($patterns) ? 'active' : '' }}" href="{{ route($route, $params) }}">
-                                <i class="ti {{ $icon }} me-2"></i>{{ $label }}
+                                <x-icon :name="$icon" :active="request()->routeIs($patterns)" class="me-2" />{{ $label }}
                             </a>
                         @endforeach
                     </div>
@@ -62,7 +62,7 @@
     <nav class="v3-underline-tabs {{ $insideHero ? '' : 'v3-underline-tabs--standalone' }} d-none d-md-flex" aria-label="Bagian mata kuliah">
         @foreach ($subnav as [$route, $icon, $label, $params, $patterns])
             <a class="v3-underline-tab {{ request()->routeIs($patterns) ? 'active' : '' }}" href="{{ route($route, $params) }}">
-                <i class="ti {{ $icon }}"></i><span>{{ $label }}</span>
+                <x-icon :name="$icon" :active="request()->routeIs($patterns)" /><span>{{ $label }}</span>
             </a>
         @endforeach
     </nav>
@@ -74,7 +74,7 @@
 @media (max-width:767.98px){
     .course-app-bar{display:flex;align-items:center;gap:.5rem;}
     .course-app-bar__back{display:grid;place-items:center;width:2.65rem;height:2.65rem;flex:0 0 2.65rem;border:1px solid var(--lms-border);border-radius:10px;background:var(--lms-surface);color:inherit;text-decoration:none;}
-    .course-app-bar__back i{font-size:1.2rem;}
+    .course-app-bar__back i,.course-app-bar__back .hl-icon{font-size:1.2rem;width:1.2rem;height:1.2rem;}
     .course-app-bar__menu{display:flex;align-items:center;gap:.6rem;width:100%;min-height:2.65rem;padding:.35rem .75rem;border:1px solid var(--lms-border);border-radius:10px;background:var(--lms-surface);color:inherit;}
     .course-app-bar__icon{display:grid;place-items:center;width:1.75rem;height:1.75rem;flex:0 0 1.75rem;border-radius:8px;background:var(--v3-blue-soft);color:var(--v3-blue);}
     .course-app-bar__title,.course-app-bar__course{display:block;line-height:1.15;}
@@ -82,7 +82,7 @@
     .course-app-bar__course{margin-top:.12rem;color:var(--lms-ink-2);font-size:.68rem;}
     .course-mobile-menu{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;}
     .course-mobile-menu__item{display:flex;min-width:0;min-height:4.6rem;padding:.6rem .3rem;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;border:1px solid var(--lms-border);border-radius:12px;background:var(--lms-surface-subtle);color:inherit;text-decoration:none;text-align:center;font-size:.72rem;font-weight:600;}
-    .course-mobile-menu__item i{font-size:1.35rem;color:var(--v3-blue);}
+    .course-mobile-menu__item i,.course-mobile-menu__item .hl-icon{font-size:1.35rem;width:1.35rem;height:1.35rem;color:var(--v3-blue);}
     .course-mobile-menu__item:hover{color:var(--v3-blue);background:var(--v3-blue-soft);}
 }
 </style>

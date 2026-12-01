@@ -42,11 +42,11 @@
 .admin-header-actions{display:flex;align-items:center;gap:.45rem;flex-shrink:0}
 .admin-notification-count{position:absolute;top:.15rem;right:.15rem;min-width:1rem;padding:.05rem .2rem;border-radius:1rem;background:var(--v3-coral,#E67157);color:#fff;font-size:.6rem;line-height:1.3}
 .admin-desktop-nav{display:flex;align-items:center;gap:.25rem;margin-right:auto;margin-left:.75rem}
-.admin-nav-link{display:inline-flex;align-items:center;justify-content:center;gap:.42rem;min-height:2.25rem;padding:.4rem .8rem;border:0;border-radius:9px;background:transparent;color:var(--lms-ink-2,#5E6673);font-size:.84rem;font-weight:500;text-decoration:none;transition:background-color .14s,color .14s}
-.admin-nav-link i{font-size:1.12rem}
-.admin-nav-link.active{background:var(--v3-blue-soft,#EBF2FC);color:var(--v3-blue,#2F6CC0);font-weight:600}
-.admin-nav-link:hover,.admin-menu-link:hover,.admin-stat:hover{background:var(--lms-surface-subtle,#F8F9FB);color:var(--lms-ink,#181B20);text-decoration:none}
-.admin-nav-link.active:hover{background:var(--v3-blue-soft,#EBF2FC);color:var(--v3-blue,#2F6CC0)}
+.admin-nav-link{display:inline-flex;align-items:center;justify-content:center;gap:.42rem;min-height:2.25rem;padding:.4rem .85rem;border:0;border-radius:999px;background:transparent;color:var(--lms-ink-2,#666);font-size:.84rem;font-weight:500;text-decoration:none;transition:background-color .14s,color .14s}
+.admin-nav-link i,.admin-nav-link .hl-icon{font-size:1.1rem;width:1.1rem;height:1.1rem}
+.admin-nav-link.active{background:var(--v3-blue-soft,rgba(48,93,222,.10));color:var(--v3-blue,#305DDE);font-weight:600}
+.admin-nav-link:hover,.admin-menu-link:hover,.admin-stat:hover{background:var(--lms-surface-subtle,#F6F6F6);color:var(--lms-ink,#262626);text-decoration:none}
+.admin-nav-link.active:hover{background:var(--v3-blue-soft,rgba(48,93,222,.10));color:var(--v3-blue,#305DDE)}
 .admin-nav-link::before,.admin-nav-link::after{display:none!important}
 .admin-bottom-nav{display:none}
 .admin-menu{--tblr-offcanvas-width:360px;max-width:100vw;z-index:1060}
@@ -55,7 +55,7 @@
 .admin-profile strong,.admin-profile span.text-secondary{display:block}
 .admin-menu-heading{font-size:.7rem;color:var(--tblr-secondary-color);text-transform:uppercase;letter-spacing:.05em;margin:1.25rem 0 .4rem}
 .admin-menu-link{display:flex;align-items:center;gap:.75rem;min-height:2.9rem;padding:.55rem .7rem;border-radius:.65rem;color:var(--tblr-body-color);text-decoration:none}
-.admin-menu-link i{font-size:1.2rem;color:var(--tblr-primary)}
+.admin-menu-link i,.admin-menu-link .hl-icon{font-size:1.18rem;width:1.18rem;height:1.18rem;color:var(--tblr-primary)}
 .admin-menu-link.active{color:var(--tblr-primary);background:rgba(var(--tblr-primary-rgb),.1);font-weight:600}
 .admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.85rem;margin-bottom:1.25rem}
 .admin-stat{min-width:0;padding:.95rem 1.05rem;border:1px solid var(--lms-border,#E7EAF0);border-radius:var(--lms-radius,14px);background:var(--lms-surface,#fff);box-shadow:var(--lms-shadow-sm);text-decoration:none;color:var(--tblr-body-color);transition:box-shadow .15s ease,border-color .15s ease}
@@ -108,7 +108,7 @@
     .admin-desktop-nav{display:none}
     .admin-bottom-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:1030;padding:.4rem .5rem calc(.4rem + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--lms-surface,#fff) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--lms-border,rgba(15,23,42,.08));box-shadow:0 -4px 20px rgba(15,23,42,.06)}
     .admin-bottom-nav .admin-nav-link{display:flex;flex-direction:column;gap:.15rem;padding:.4rem .1rem;font-size:.68rem;min-height:3.1rem}
-    .admin-bottom-nav i{font-size:1.35rem}
+    .admin-bottom-nav i,.admin-bottom-nav .hl-icon{font-size:1.32rem;width:1.32rem;height:1.32rem}
     .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-bottom:1rem}
     .admin-stat{padding:.85rem}
     .admin-stat-label{font-size:.72rem;gap:.3rem}

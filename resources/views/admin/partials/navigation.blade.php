@@ -27,21 +27,21 @@
         </a>
         <nav class="admin-desktop-nav" aria-label="Navigasi admin">
             @foreach ($primaryAdminLinks as $link)
-                <a href="{{ route($link['route']) }}" @class(['admin-nav-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><i class="ti {{ $link['icon'] }}" aria-hidden="true"></i>{{ $link['label'] }}</a>
+                <a href="{{ route($link['route']) }}" @class(['admin-nav-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><x-icon :name="$link['icon']" :active="request()->routeIs($link['match'])" />{{ $link['label'] }}</a>
             @endforeach
-            <button type="button" @class(['admin-nav-link', 'active' => $adminMenuActive]) data-bs-toggle="offcanvas" data-bs-target="#admin-menu" aria-controls="admin-menu"><i class="ti ti-settings" aria-hidden="true"></i>Lainnya</button>
+            <button type="button" @class(['admin-nav-link', 'active' => $adminMenuActive]) data-bs-toggle="offcanvas" data-bs-target="#admin-menu" aria-controls="admin-menu"><x-icon name="settings" :active="$adminMenuActive" />Lainnya</button>
         </nav>
         <div class="admin-header-actions">
-            <a href="{{ route('dashboard.dosen') }}" class="btn btn-sm"><i class="ti ti-book me-1" aria-hidden="true"></i>Ruang mengajar</a>
-            <a href="{{ route('notifications.index') }}" class="btn btn-icon btn-sm position-relative" aria-label="Notifikasi"><i class="ti ti-bell" aria-hidden="true"></i><span id="nav-bell-badge" data-count-url="{{ route('notifications.count') }}" @class(['admin-notification-count', 'd-none' => ($navUnreadCount ?? 0) < 1])>{{ ($navUnreadCount ?? 0) > 9 ? '9+' : ($navUnreadCount ?? 0) }}</span></a>
+            <a href="{{ route('dashboard.dosen') }}" class="btn btn-sm"><x-icon name="book" class="me-1" />Ruang mengajar</a>
+            <a href="{{ route('notifications.index') }}" class="btn btn-icon btn-sm position-relative" aria-label="Notifikasi"><x-icon name="bell" /><span id="nav-bell-badge" data-count-url="{{ route('notifications.count') }}" @class(['admin-notification-count', 'd-none' => ($navUnreadCount ?? 0) < 1])>{{ ($navUnreadCount ?? 0) > 9 ? '9+' : ($navUnreadCount ?? 0) }}</span></a>
         </div>
     </div>
 </header>
 <nav class="admin-bottom-nav d-print-none" aria-label="Navigasi admin mobile">
     @foreach ($primaryAdminLinks as $link)
-        <a href="{{ route($link['route']) }}" @class(['admin-nav-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><i class="ti {{ $link['icon'] }}" aria-hidden="true"></i><span>{{ $link['label'] }}</span></a>
+        <a href="{{ route($link['route']) }}" @class(['admin-nav-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><x-icon :name="$link['icon']" :active="request()->routeIs($link['match'])" /><span>{{ $link['label'] }}</span></a>
     @endforeach
-    <button type="button" @class(['admin-nav-link', 'active' => $adminMenuActive]) data-bs-toggle="offcanvas" data-bs-target="#admin-menu" aria-controls="admin-menu"><i class="ti ti-menu-2" aria-hidden="true"></i><span>Lainnya</span></button>
+    <button type="button" @class(['admin-nav-link', 'active' => $adminMenuActive]) data-bs-toggle="offcanvas" data-bs-target="#admin-menu" aria-controls="admin-menu"><x-icon name="menu" :active="$adminMenuActive" /><span>Lainnya</span></button>
 </nav>
 <div class="offcanvas offcanvas-end admin-menu d-print-none" tabindex="-1" id="admin-menu" aria-labelledby="admin-menu-title">
     <div class="offcanvas-header"><h2 class="offcanvas-title" id="admin-menu-title">Menu admin</h2><button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Tutup menu"></button></div>
@@ -50,7 +50,7 @@
         @foreach ($adminMenuGroups as $group => $links)
             <h3 class="admin-menu-heading">{{ $group }}</h3>
             @foreach ($links as $link)
-                <a href="{{ route($link['route']) }}" @class(['admin-menu-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><i class="ti {{ $link['icon'] }}" aria-hidden="true"></i><span>{{ $link['label'] }}</span><i class="ti ti-chevron-right ms-auto" aria-hidden="true"></i></a>
+                <a href="{{ route($link['route']) }}" @class(['admin-menu-link', 'active' => request()->routeIs($link['match'])]) @if(request()->routeIs($link['match'])) aria-current="page" @endif><x-icon :name="$link['icon']" :active="request()->routeIs($link['match'])" /><span>{{ $link['label'] }}</span><x-icon name="chevron-right" class="ms-auto" /></a>
             @endforeach
         @endforeach
         <h3 class="admin-menu-heading">Akun</h3>

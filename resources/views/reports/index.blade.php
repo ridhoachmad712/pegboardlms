@@ -51,7 +51,7 @@
             ])
             @foreach ($items as $it)
                 <div class="col-6 col-md-3 d-flex align-items-center">
-                    <span class="avatar avatar-sm bg-{{ $it[1] ? 'green' : 'orange' }}-lt me-2"><i class="ti {{ $it[1] ? 'ti-check' : 'ti-alert-triangle' }}"></i></span>
+                    <span class="avatar avatar-sm bg-{{ $it[1] ? 'green' : 'orange' }}-lt me-2"><x-icon :name="$it[1] ? 'check' : 'warning'" /></span>
                     <div>
                         <div class="fw-bold small">{{ $it[0] }}</div>
                         <div class="text-secondary small">{{ $it[1] ? 'OK' : 'Perlu dilengkapi' }}@isset($it[2]) · {{ $it[2] }}@endisset</div>

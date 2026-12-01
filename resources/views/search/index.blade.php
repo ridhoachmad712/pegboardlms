@@ -32,7 +32,7 @@
     ])
     @foreach($sections as [$label,$items,$icon,$color,$url,$title,$subtitle])
         @if($items->isNotEmpty())<section class="card mb-3 overflow-hidden"><div class="card-header"><h2 class="card-title">{{ $label }}</h2><span class="badge bg-secondary-lt ms-auto">{{ $items->count() }}</span></div><div class="list-group list-group-flush">
-            @foreach($items as $item)<a href="{{ $url($item) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3"><span class="avatar avatar-sm bg-{{ $color }}-lt flex-shrink-0"><i class="ti {{ $icon }}"></i></span><span class="responsive-item-main"><span class="d-block fw-bold responsive-item-title">{{ $title($item) }}</span><span class="d-block small text-secondary responsive-item-title">{{ $subtitle($item) }}</span></span><i class="ti ti-chevron-right text-secondary flex-shrink-0"></i></a>@endforeach
+            @foreach($items as $item)<a href="{{ $url($item) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3"><span class="avatar avatar-sm bg-{{ $color }}-lt flex-shrink-0"><x-icon :name="$icon" /></span><span class="responsive-item-main"><span class="d-block fw-bold responsive-item-title">{{ $title($item) }}</span><span class="d-block small text-secondary responsive-item-title">{{ $subtitle($item) }}</span></span><i class="ti ti-chevron-right text-secondary flex-shrink-0"></i></a>@endforeach
         </div></section>@endif
     @endforeach
 

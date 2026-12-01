@@ -30,7 +30,7 @@
             <div class="card-body">
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     <span class="badge bg-blue-lt"><i class="ti ti-file-text me-1"></i>Tugas</span>
-                    <span class="badge bg-{{ $assignment->isGroup() ? 'purple' : 'azure' }}-lt"><i class="ti ti-{{ $assignment->isGroup() ? 'users-group' : 'user' }} me-1"></i>{{ $assignment->isGroup() ? 'Kelompok' : 'Individu' }}</span>
+                    <span class="badge bg-{{ $assignment->isGroup() ? 'purple' : 'azure' }}-lt"><x-icon :name="$assignment->isGroup() ? 'users' : 'user'" class="me-1" />{{ $assignment->isGroup() ? 'Kelompok' : 'Individu' }}</span>
                     <span class="badge bg-secondary-lt">Nilai maks. {{ $assignment->max_score }}</span>
                 </div>
                 <div class="d-flex mb-3">
@@ -157,7 +157,7 @@
                 @if ($submission)
                     <div class="alert alert-{{ $submission->isLate() ? 'warning' : 'success' }} mb-3">
                         <div class="d-flex align-items-start gap-2">
-                            <i class="ti ti-{{ $submission->isLate() ? 'alert-triangle' : 'circle-check-filled' }} fs-2"></i>
+                            <x-icon :name="$submission->isLate() ? 'warning' : 'circle-check'" :solid="! $submission->isLate()" :size="22" />
                             <div><div class="fw-bold">Tugas sudah dikumpulkan</div><div class="small">{{ $submission->isLate() ? 'Terlambat' : 'Tepat waktu' }} · {{ $submission->submitted_at?->translatedFormat('d M Y H:i') }}</div></div>
                         </div>
                         @if ($assignment->isGroup() && $submission->student)
@@ -249,7 +249,7 @@
 
                         <div class="student-submit-bar">
                             <button class="btn btn-primary w-100 student-submit-action" data-loading="{{ $submission ? 'Menyimpan…' : 'Mengirim tugas…' }}">
-                                <i class="ti ti-{{ $submission ? 'refresh' : 'upload' }} me-1"></i>{{ $submission ? 'Perbarui Jawaban' : 'Kumpulkan Tugas' }}
+                                <x-icon :name="$submission ? 'refresh' : 'upload'" class="me-1" />{{ $submission ? 'Perbarui Jawaban' : 'Kumpulkan Tugas' }}
                             </button>
                             <small class="form-hint d-block mt-1 text-center">Bisa diperbarui selama belum dinilai dosen.</small>
                         </div>

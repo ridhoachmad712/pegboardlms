@@ -30,7 +30,7 @@
                 @foreach ($items as $notification)
                     @php([$icon, $color] = $icons[$notification->type] ?? ['ti-bell', 'secondary'])
                     <a href="{{ route('notifications.read', $notification) }}" class="list-group-item list-group-item-action d-flex align-items-start gap-3">
-                        <span class="avatar avatar-sm bg-{{ $color }}-lt flex-shrink-0"><i class="ti {{ $icon }}"></i></span>
+                        <span class="avatar avatar-sm bg-{{ $color }}-lt flex-shrink-0"><x-icon :name="$icon" /></span>
                         <span class="responsive-item-main">
                             <span class="d-flex align-items-center gap-2"><span class="fw-bold responsive-item-title {{ $notification->isUnread() ? '' : 'text-secondary' }}">{{ $notification->title }}</span>@if($notification->isUnread())<span class="status-dot bg-red flex-shrink-0"></span>@endif</span>
                             @if ($notification->message)<span class="d-block small text-secondary content-prose">{{ $notification->message }}</span>@endif

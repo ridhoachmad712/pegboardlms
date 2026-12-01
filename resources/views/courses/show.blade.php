@@ -109,7 +109,7 @@
                                             @foreach ($setupSteps as [$done, $title, $desc])
                                                 <div class="col-md-6">
                                                     <div class="d-flex align-items-start gap-2">
-                                                        <i class="ti {{ $done ? 'ti-circle-check text-green' : 'ti-circle-dashed text-secondary' }} fs-3 flex-shrink-0"></i>
+                                                        <x-icon :name="$done ? 'circle-check' : 'circle-dashed'" :solid="$done" :size="19" :class="$done ? 'text-green flex-shrink-0' : 'text-secondary flex-shrink-0'" />
                                                         <div class="min-w-0">
                                                             <div class="fw-semibold {{ $done ? 'text-decoration-line-through text-secondary' : '' }}">{{ $title }}</div>
                                                             @unless ($done)<div class="text-secondary small">{{ $desc }}</div>@endunless
@@ -297,7 +297,7 @@
                                 <div class="list-group-item">
                                     <div class="d-flex align-items-center">
                                         <span class="avatar avatar-sm bg-{{ $material->isFile() ? 'red' : 'azure' }}-lt me-2">
-                                            <i class="ti {{ $material->isFile() ? 'ti-file-text' : ($material->type === 'video' ? 'ti-brand-youtube' : 'ti-link') }}"></i>
+                                            <x-icon :name="$material->isFile() ? 'scroll-text' : ($material->type === 'video' ? 'ti-brand-youtube' : 'link')" />
                                         </span>
                                         <div class="me-auto">
                                             <div class="fw-bold">{{ $material->title }}</div>
@@ -386,7 +386,7 @@
                                     <div class="list-group-item">
                                         <div class="d-flex align-items-center">
                                             <span class="avatar avatar-sm bg-{{ $a->isQuiz() ? 'purple' : 'green' }}-lt me-2">
-                                                <i class="ti {{ $a->isQuiz() ? 'ti-help-circle' : 'ti-checklist' }}"></i>
+                                                <x-icon :name="$a->isQuiz() ? 'ti-help-circle' : 'ti-checklist'" />
                                             </span>
                                             <div class="me-auto">
                                                 <a href="{{ route('assignments.show', $a) }}" class="fw-bold text-reset">{{ $a->title }}</a>

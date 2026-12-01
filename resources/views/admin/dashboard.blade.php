@@ -31,7 +31,7 @@
     <div class="col-lg-4">
         <section class="card" aria-labelledby="admin-quick-title"><div class="card-header"><h2 class="card-title" id="admin-quick-title">Akses cepat</h2></div><div class="list-group list-group-flush">
             @foreach ([['admin.semesters.index', 'ti-calendar-stats', 'Semester', 'Atur periode akademik aktif'], ['admin.settings.edit', 'ti-palette', 'Tampilan aplikasi', 'Identitas, logo, dan warna'], ['admin.backups.index', 'ti-database', 'Backup database', 'Cadangkan dan unduh data']] as [$route, $icon, $label, $description])
-                <a href="{{ route($route) }}" class="list-group-item list-group-item-action admin-person-row"><i class="ti {{ $icon }} text-primary fs-2" aria-hidden="true"></i><div class="admin-person-main"><strong>{{ $label }}</strong><span class="small text-secondary">{{ $description }}</span></div><i class="ti ti-chevron-right text-secondary" aria-hidden="true"></i></a>
+                <a href="{{ route($route) }}" class="list-group-item list-group-item-action admin-person-row"><x-icon :name="$icon" :size="24" class="text-primary" /><div class="admin-person-main"><strong>{{ $label }}</strong><span class="small text-secondary">{{ $description }}</span></div><x-icon name="chevron-right" class="text-secondary" /></a>
             @endforeach
         </div></section>
     </div>

@@ -137,29 +137,29 @@
                     {{-- Desktop: Horizontal Top Navigation (>= 992px) --}}
                     <nav class="lms-topnav d-none d-lg-flex" aria-label="Navigasi utama">
                         <a href="{{ route('dashboard') }}" class="lms-topnav__link {{ $navHomeActive ? 'active' : '' }}" @if ($navHomeActive) aria-current="page" @endif>
-                            <i class="ti ti-layout-dashboard"></i><span>Dashboard</span>
+                            <x-icon name="layout-dashboard" :active="$navHomeActive" /><span>Dashboard</span>
                         </a>
                         <a href="{{ route('courses.index') }}" class="lms-topnav__link {{ $navCoursesActive ? 'active' : '' }}" @if ($navCoursesActive) aria-current="page" @endif>
-                            <i class="ti ti-books"></i><span>Kelas Saya</span>
+                            <x-icon name="book-open" :active="$navCoursesActive" /><span>Kelas Saya</span>
                         </a>
                         <a href="{{ route('calendar') }}" class="lms-topnav__link {{ $navCalendarActive ? 'active' : '' }}" @if ($navCalendarActive) aria-current="page" @endif>
-                            <i class="ti ti-calendar"></i><span>Kalender</span>
+                            <x-icon name="calendar" :active="$navCalendarActive" /><span>Kalender</span>
                         </a>
                         @if ($user->isMahasiswa())
                             <a href="{{ route('activities.index') }}" class="lms-topnav__link {{ $navActivitiesActive ? 'active' : '' }}" @if ($navActivitiesActive) aria-current="page" @endif>
-                                <i class="ti ti-list-check"></i><span>Aktivitas</span>
+                                <x-icon name="list-checks" :active="$navActivitiesActive" /><span>Aktivitas</span>
                             </a>
                             <a href="{{ route('enrollments.join.show') }}" class="lms-topnav__link {{ request()->routeIs('enrollments.join*') ? 'active' : '' }}" @if (request()->routeIs('enrollments.join*')) aria-current="page" @endif>
-                                <i class="ti ti-key"></i><span>Gabung Kelas</span>
+                                <x-icon name="key" :active="request()->routeIs('enrollments.join*')" /><span>Gabung Kelas</span>
                             </a>
                         @else
                             <a href="{{ route('courses.create') }}" class="lms-topnav__link {{ request()->routeIs('courses.create') ? 'active' : '' }}" @if (request()->routeIs('courses.create')) aria-current="page" @endif>
-                                <i class="ti ti-plus"></i><span>Buat Kelas</span>
+                                <x-icon name="plus" :active="request()->routeIs('courses.create')" /><span>Buat Kelas</span>
                             </a>
                         @endif
                         @if ($user->isAdmin())
                             <a href="{{ route('admin.dashboard') }}" class="lms-topnav__link">
-                                <i class="ti ti-shield-check"></i><span>Panel Admin</span>
+                                <x-icon name="shield-check" :active="false" /><span>Panel Admin</span>
                             </a>
                         @endif
                     </nav>
@@ -320,17 +320,17 @@
     {{-- ===================== MOBILE BOTTOM NAVIGATION BAR (SEMUA PERAN) ===================== --}}
     <nav class="mobile-bottom-nav d-print-none" aria-label="Navigasi utama mobile">
         <a href="{{ route('dashboard') }}" class="mobile-bottom-nav__item {{ $navHomeActive ? 'active' : '' }}" aria-current="{{ $navHomeActive ? 'page' : 'false' }}">
-            <i class="ti ti-layout-dashboard"></i><span>Beranda</span>
+            <x-icon name="home" :active="$navHomeActive" /><span>Beranda</span>
         </a>
         <a href="{{ route('courses.index') }}" class="mobile-bottom-nav__item {{ $navCoursesActive ? 'active' : '' }}" aria-current="{{ $navCoursesActive ? 'page' : 'false' }}">
-            <i class="ti ti-books"></i><span>Kelas</span>
+            <x-icon name="book-open" :active="$navCoursesActive" /><span>Kelas</span>
         </a>
         <a href="{{ route('calendar') }}" class="mobile-bottom-nav__item {{ $navCalendarActive ? 'active' : '' }}" aria-current="{{ $navCalendarActive ? 'page' : 'false' }}">
-            <i class="ti ti-calendar"></i><span>Kalender</span>
+            <x-icon name="calendar" :active="$navCalendarActive" /><span>Kalender</span>
         </a>
         @php($mobileUnread = $navUnreadCount ?? 0)
         <button class="mobile-bottom-nav__item {{ $navMoreActive ? 'active' : '' }}" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobile-more-menu" aria-controls="mobile-more-menu" aria-current="{{ $navMoreActive ? 'page' : 'false' }}">
-            <i class="ti ti-menu-2"></i><span>Lainnya</span>
+            <x-icon name="menu" :active="$navMoreActive" /><span>Lainnya</span>
             @if ($mobileUnread)<span class="mobile-bottom-nav__badge">{{ $mobileUnread > 99 ? '99+' : $mobileUnread }}</span>@endif
         </button>
     </nav>

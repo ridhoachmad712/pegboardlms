@@ -6,7 +6,7 @@
 
 <div {{ $attributes->class(['empty lms-empty-state']) }}>
     <div class="empty-icon mb-3" style="width:auto;height:auto;">
-        <span class="avatar avatar-xl rounded-circle bg-primary-lt"><i class="ti {{ $icon }}" style="font-size:2rem;"></i></span>
+        <span class="avatar avatar-xl rounded-circle bg-primary-lt"><x-icon :name="$icon" :size="32" /></span>
     </div>
     <p class="empty-title">{{ $title }}</p>
     @if ($description)

@@ -16,7 +16,7 @@
         @forelse ($threads as $thread)
             <div class="card card-lift mb-2 overflow-hidden">
                 <a href="{{ route('forum.show', $thread) }}" class="card-body d-flex align-items-center gap-2 text-reset text-decoration-none">
-                    <span class="avatar bg-{{ $thread->pinned ? 'yellow' : 'blue' }}-lt flex-shrink-0"><i class="ti {{ $thread->pinned ? 'ti-pin' : 'ti-message' }}"></i></span>
+                    <span class="avatar bg-{{ $thread->pinned ? 'yellow' : 'blue' }}-lt flex-shrink-0"><x-icon :name="$thread->pinned ? 'pin' : 'message-square-text'" :solid="$thread->pinned" /></span>
                     <div class="responsive-item-main">
                         <div class="fw-bold responsive-item-title">{{ $thread->title }}</div>
                         @if ($thread->pinned)<span class="badge bg-yellow-lt ms-1">Disematkan</span>@endif

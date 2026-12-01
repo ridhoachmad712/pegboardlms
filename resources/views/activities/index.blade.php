@@ -34,7 +34,7 @@
                         @foreach ($actions as $item)
                             @php([$icon, $color, $label] = $styles[$item['kind']])
                             <a href="{{ $item['url'] }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 activity-item">
-                                <span class="avatar avatar-sm bg-{{ $color }}-lt flex-shrink-0"><i class="ti {{ $icon }}"></i></span>
+                                <span class="avatar avatar-sm bg-{{ $color }}-lt flex-shrink-0"><x-icon :name="$icon" /></span>
                                 <span class="responsive-item-main">
                                     <span class="d-flex align-items-center flex-wrap gap-1"><span class="fw-bold responsive-item-title">{{ $item['title'] }}</span>@if($item['urgent'])<span class="status-dot bg-red"></span>@endif</span>
                                     <span class="d-block small text-secondary responsive-item-title">{{ $item['subtitle'] }}</span>
@@ -59,7 +59,7 @@
                         @foreach ($updates as $item)
                             @php([$icon, $color, $label] = $styles[$item['kind']] ?? ['ti-bell', 'secondary', 'Info'])
                             <a href="{{ $item['url'] }}" class="list-group-item list-group-item-action d-flex align-items-start gap-3 activity-item">
-                                <span class="avatar avatar-sm bg-{{ $color }}-lt flex-shrink-0"><i class="ti {{ $icon }}"></i></span>
+                                <span class="avatar avatar-sm bg-{{ $color }}-lt flex-shrink-0"><x-icon :name="$icon" /></span>
                                 <span class="responsive-item-main">
                                     <span class="d-block fw-bold responsive-item-title">{{ $item['title'] }}</span>
                                     @if($item['subtitle'])<span class="d-block small text-secondary content-prose">{{ $item['subtitle'] }}</span>@endif

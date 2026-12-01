@@ -60,7 +60,7 @@
                             </div>
                         @elseif ($material->isFile())
                             <div class="list-group-item d-flex align-items-center gap-3">
-                                <span class="avatar avatar-sm bg-blue-lt"><i class="ti ti-{{ $extension === 'pdf' ? 'file-type-pdf' : 'file-text' }}"></i></span>
+                                <span class="avatar avatar-sm bg-blue-lt"><x-icon :name="$extension === 'pdf' ? 'ti-file-type-pdf' : 'scroll-text'" /></span>
                                 <div class="min-w-0 flex-fill">
                                     <div class="fw-bold material-title">{{ $material->title }}</div>
                                     <div class="text-secondary small">
@@ -77,7 +77,7 @@
                         @else
                             @php($isVideo = $material->type === \App\Models\Material::TYPE_VIDEO)
                             <a href="{{ route('materials.preview', $material) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3">
-                                <span class="avatar avatar-sm bg-{{ $isVideo ? 'red' : 'azure' }}-lt"><i class="ti ti-{{ $isVideo ? 'player-play' : 'link' }}"></i></span>
+                                <span class="avatar avatar-sm bg-{{ $isVideo ? 'red' : 'azure' }}-lt"><x-icon :name="$isVideo ? 'play' : 'link'" /></span>
                                 <span class="min-w-0 flex-fill"><span class="d-block fw-bold material-title">{{ $material->title }}</span><span class="text-secondary small">{{ $isVideo ? 'Video · Tonton' : 'Tautan · Buka' }}</span></span>
                                 <x-learning-status status="available" class="d-none d-sm-inline-flex" />
                                 <i class="ti ti-external-link text-secondary"></i>
