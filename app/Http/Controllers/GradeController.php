@@ -39,10 +39,10 @@ class GradeController extends Controller
         $data = $calc->forCourse($course);
 
         // Peringatan alur (#2): tugas dinilai tapi tidak ditautkan ke komponen apa pun
-        $unlinkedGraded = $course->assignments()
+        $unlinkedAssignments = $course->assignments()
             ->whereNull('grade_component_id')
             ->whereHas('submissions', fn ($q) => $q->whereNotNull('score'))
-            ->count();
+            ->get(['id', 'title', 'type']);
 
         return view('grades.dosen', [
             'course' => $course,
@@ -50,7 +50,8 @@ class GradeController extends Controller
             'rows' => $data['rows'],
             'summary' => $data['summary'],
             'autoComponentIds' => $data['autoComponentIds'],
-            'unlinkedGraded' => $unlinkedGraded,
+            'unlinkedGraded' => $unlinkedAssignments->count(),
+            'unlinkedAssignments' => $unlinkedAssignments,
         ]);
     }
 

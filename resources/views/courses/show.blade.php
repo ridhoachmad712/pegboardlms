@@ -48,6 +48,42 @@
 
 @unless ($isDosen)
 <div class="course-student-home">
+    @if ($activeAttendanceMeeting)
+        <div class="card border-primary mb-3">
+            <div class="card-body">
+                <div class="d-flex align-items-start gap-3">
+                    <span class="v3-ico-sq v3-ico-tone-blue flex-shrink-0" style="width:2.5rem;height:2.5rem;"><i class="ti ti-qrcode"></i></span>
+                    <div class="min-w-0 flex-fill">
+                        <div class="text-uppercase text-primary fw-bold" style="font-size:.68rem;letter-spacing:.05em">Absensi sedang dibuka</div>
+                        <div class="fw-bold line-clamp-2">Pertemuan {{ $activeAttendanceMeeting->number }} · {{ $activeAttendanceMeeting->topic }}</div>
+                        <div class="small text-secondary mt-1">
+                            {{ $activeAttendanceMeeting->typeLabel() }}
+                            @if ($activeAttendanceMeeting->attendClosesAt())
+                                · Sampai {{ $activeAttendanceMeeting->attendClosesAt()->translatedFormat('d M, H.i') }}
+                            @endif
+                        </div>
+                        @if ($activeAttendanceMeeting->isMandiri())
+                            <form method="POST" action="{{ route('attendance.selfAttend', $activeAttendanceMeeting) }}" class="mt-3">
+                                @csrf
+                                <button type="submit" class="btn btn-primary w-100"><i class="ti ti-user-check me-1"></i>Tandai Saya Hadir</button>
+                            </form>
+                        @else
+                            <form class="row g-2 align-items-center mt-2" onsubmit="if(this.code.value.trim()){location.href='{{ url('/attend') }}/'+encodeURIComponent(this.code.value.trim());}return false;">
+                                <div class="col-7">
+                                    <input type="text" name="code" class="form-control text-uppercase font-monospace" maxlength="6" autocomplete="off"
+                                           aria-label="Kode absensi" placeholder="Kode 6 digit" style="letter-spacing:.14em" oninput="this.value=this.value.toUpperCase()">
+                                </div>
+                                <div class="col-5">
+                                    <button class="btn btn-primary w-100" type="submit"><i class="ti ti-check me-1"></i>Absen</button>
+                                </div>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     @if ($nextAssignment)
         <div class="card border-primary mb-3">
             <div class="card-body">
@@ -67,16 +103,19 @@
     @if ($nextMeeting)
         <div class="mb-4">
             <h2 class="h3 mb-2">Pertemuan Berikutnya</h2>
-            <div class="card"><div class="card-body d-flex align-items-center gap-3 py-2 px-3">
-                <time datetime="{{ $nextMeeting->date->format('Y-m-d') }}" class="text-center flex-shrink-0" style="width:2.5rem">
-                    <span class="d-block fw-bold fs-3 lh-1">{{ $nextMeeting->date->format('d') }}</span>
-                    <span class="d-block text-secondary text-uppercase" style="font-size:.68rem">{{ $nextMeeting->date->translatedFormat('M') }}</span>
-                </time>
-                <div class="min-w-0 flex-fill">
-                    <div class="fw-semibold line-clamp-2">{{ $nextMeeting->topic }}</div>
-                    <div class="text-secondary small line-clamp-1">Pertemuan {{ $nextMeeting->number }}@if($nextMeeting->location) · {{ $nextMeeting->location }}@endif</div>
+            <a href="{{ route('courses.materials', $course) }}#meeting-materials-{{ $nextMeeting->id }}" class="card card-lift text-reset text-decoration-none">
+                <div class="card-body d-flex align-items-center gap-3 py-2 px-3">
+                    <time datetime="{{ $nextMeeting->date->format('Y-m-d') }}" class="text-center flex-shrink-0" style="width:2.5rem">
+                        <span class="d-block fw-bold fs-3 lh-1">{{ $nextMeeting->date->format('d') }}</span>
+                        <span class="d-block text-secondary text-uppercase" style="font-size:.68rem">{{ $nextMeeting->date->translatedFormat('M') }}</span>
+                    </time>
+                    <div class="min-w-0 flex-fill">
+                        <div class="fw-semibold line-clamp-2">{{ $nextMeeting->topic }}</div>
+                        <div class="text-secondary small line-clamp-1">Pertemuan {{ $nextMeeting->number }}@if($nextMeeting->location) · {{ $nextMeeting->location }}@endif</div>
+                    </div>
+                    <i class="ti ti-chevron-right text-secondary flex-shrink-0"></i>
                 </div>
-            </div></div>
+            </a>
         </div>
     @endif
 
@@ -91,11 +130,12 @@
                     @php($chkMaterials = $course->meetings->contains(fn ($m) => $m->materials->isNotEmpty()))
                     @php($chkAssignments = $course->meetings->contains(fn ($m) => $m->assignments->isNotEmpty()))
                     @php($chkGrading = (bool) ($readiness['weight_ok'] ?? false))
+                    @php($firstMeetingId = $course->meetings->first()?->id)
                     @php($setupSteps = [
-                        [$chkMeetings, 'Tambah pertemuan', 'Buat minimal satu pertemuan untuk mengisi materi & tugas.'],
-                        [$chkMaterials, 'Unggah materi', 'Tambahkan berkas, tautan, atau video pada pertemuan.'],
-                        [$chkAssignments, 'Buat tugas atau kuis', 'Beri tugas/kuis agar mahasiswa mulai belajar.'],
-                        [$chkGrading, 'Atur komponen nilai (total 100%)', 'Tab Penilaian → komponen berbobot agar nilai akhir otomatis.'],
+                        [$chkMeetings, 'Tambah pertemuan', 'Buat minimal satu pertemuan untuk mengisi materi & tugas.', 'modal', '#modal-meeting'],
+                        [$chkMaterials, 'Unggah materi', 'Tambahkan berkas, tautan, atau video pada pertemuan.', $firstMeetingId ? 'modal' : 'anchor', $firstMeetingId ? '#modal-material-'.$firstMeetingId : '#'],
+                        [$chkAssignments, 'Buat tugas atau kuis', 'Beri tugas/kuis agar mahasiswa mulai belajar.', 'link', route('assignments.create', [$course, 'type' => 'tugas'])],
+                        [$chkGrading, 'Atur komponen nilai (total 100%)', 'Tab Penilaian → komponen berbobot agar nilai akhir otomatis.', 'link', route('grades.index', $course)],
                     ])
                     @unless (collect($setupSteps)->every(fn ($s) => $s[0]))
                         <div x-data="{ show: localStorage.getItem('lms_setup_{{ $course->id }}') !== '1' }" x-show="show" x-cloak class="card border-primary mb-3">
@@ -106,12 +146,18 @@
                                         <h3 class="card-title mb-1">Lengkapi persiapan kelas</h3>
                                         <p class="text-secondary small mb-3">Beberapa langkah lagi agar kelas siap untuk mahasiswa.</p>
                                         <div class="row g-2">
-                                            @foreach ($setupSteps as [$done, $title, $desc])
+                                            @foreach ($setupSteps as [$done, $title, $desc, $actionKind, $actionTarget])
                                                 <div class="col-md-6">
                                                     <div class="d-flex align-items-start gap-2">
                                                         <x-icon :name="$done ? 'circle-check' : 'circle-dashed'" :solid="$done" :size="19" :class="$done ? 'text-green flex-shrink-0' : 'text-secondary flex-shrink-0'" />
                                                         <div class="min-w-0">
-                                                            <div class="fw-semibold {{ $done ? 'text-decoration-line-through text-secondary' : '' }}">{{ $title }}</div>
+                                                            @if (! $done && $actionKind === 'modal')
+                                                                <a href="#" class="fw-semibold text-primary text-decoration-none" data-bs-toggle="modal" data-bs-target="{{ $actionTarget }}">{{ $title }} →</a>
+                                                            @elseif (! $done && $actionKind === 'link')
+                                                                <a href="{{ $actionTarget }}" class="fw-semibold text-primary text-decoration-none">{{ $title }} →</a>
+                                                            @else
+                                                                <div class="fw-semibold {{ $done ? 'text-decoration-line-through text-secondary' : '' }}">{{ $title }}</div>
+                                                            @endif
                                                             @unless ($done)<div class="text-secondary small">{{ $desc }}</div>@endunless
                                                         </div>
                                                     </div>
@@ -151,10 +197,11 @@
                 @endif
 
                 @forelse ($course->meetings as $meeting)
+                    @php($isExpanded = $meeting->id === ($activeMeetingId ?? null))
                     <div class="card mb-2">
                         <div class="card-header py-3 d-flex flex-wrap align-items-center gap-3 border-0">
-                            <a class="me-auto d-flex align-items-center text-reset text-decoration-none collapsed gap-3" role="button" style="min-width:0;flex:1 1 14rem;"
-                               data-bs-toggle="collapse" href="#meeting-{{ $meeting->id }}" aria-expanded="false" aria-controls="meeting-{{ $meeting->id }}">
+                            <a class="me-auto d-flex align-items-center text-reset text-decoration-none {{ $isExpanded ? '' : 'collapsed' }} gap-3" role="button" style="min-width:0;flex:1 1 14rem;"
+                               data-bs-toggle="collapse" href="#meeting-{{ $meeting->id }}" aria-expanded="{{ $isExpanded ? 'true' : 'false' }}" aria-controls="meeting-{{ $meeting->id }}">
                                 <span class="v3-meet-num">P{{ $meeting->number }}</span>
                                 <span class="d-block min-w-0 flex-fill">
                                     <span class="d-block fw-semibold responsive-item-title">{{ $meeting->topic }}</span>
@@ -175,8 +222,11 @@
                             </a>
                             @if ($isDosen && ! $course->isCompleted())
                                 <div class="d-flex align-items-center gap-1 ms-auto">
+                                    <a href="{{ route('attendance.session', $meeting) }}" class="btn btn-sm btn-icon" title="Sesi Absensi (QR)" aria-label="Sesi Absensi pertemuan {{ $meeting->number }}">
+                                        <i class="ti ti-qrcode"></i>
+                                    </a>
                                     <div class="dropdown">
-                                        <button class="btn btn-sm btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                        <button class="btn btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
                                             <i class="ti ti-plus me-1"></i>Tambah
                                         </button>
                                         <div class="dropdown-menu dropdown-menu-end">
@@ -210,6 +260,14 @@
                                             <a href="{{ route('attendance.session', $meeting) }}" class="dropdown-item">
                                                 <i class="ti ti-qrcode me-2"></i>Sesi Absensi
                                             </a>
+                                            @if (($duplicateTargetCourses ?? collect())->isNotEmpty())
+                                                <button type="button" class="dropdown-item"
+                                                        data-bs-toggle="modal" data-bs-target="#modal-duplicate-meeting"
+                                                        data-duplicate-url="{{ route('meetings.duplicate', $meeting) }}"
+                                                        data-meeting-label="P{{ $meeting->number }} — {{ $meeting->topic }}">
+                                                    <i class="ti ti-copy me-2"></i>Salin ke kelas lain
+                                                </button>
+                                            @endif
                                             <div class="dropdown-divider"></div>
                                             <form method="POST" action="{{ route('meetings.destroy', $meeting) }}"
                                                   data-confirm="Hapus pertemuan ini beserta materinya?">
@@ -237,7 +295,7 @@
                                 </div>
                             @endif
                         </div>
-                        <div class="collapse border-top" id="meeting-{{ $meeting->id }}">
+                        <div class="collapse border-top {{ $isExpanded ? 'show' : '' }}" id="meeting-{{ $meeting->id }}">
                         <div class="list-group list-group-flush">
                             @forelse ($meeting->materials as $material)
                                 @if ($material->isText())
@@ -628,6 +686,52 @@
         </div>
     </div>
 
+    @if (($duplicateTargetCourses ?? collect())->isNotEmpty())
+        <div class="modal modal-blur fade" id="modal-duplicate-meeting" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content" method="POST" action="" id="duplicate-meeting-form">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Salin Pertemuan ke Kelas Lain</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-secondary small mb-3">Pertemuan: <strong id="duplicate-meeting-label">—</strong></p>
+                        <div class="mb-3">
+                            <label class="form-label required" for="dup-meet-course">Kelas tujuan</label>
+                            <select name="target_course_id" id="dup-meet-course" class="form-select" required>
+                                @foreach ($duplicateTargetCourses as $tc)
+                                    <option value="{{ $tc->id }}" @selected($tc->id === $course->id)>
+                                        {{ $tc->name }}@if ($tc->class_name) ({{ $tc->class_name }})@endif · {{ $tc->code }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="vstack gap-2">
+                            <label class="form-check">
+                                <input type="checkbox" name="include_materials" value="1" class="form-check-input" checked>
+                                <span class="form-check-label">Ikutkan seluruh materi pertemuan</span>
+                            </label>
+                            <label class="form-check">
+                                <input type="checkbox" name="include_assignments" value="1" class="form-check-input" checked>
+                                <span class="form-check-label">Ikutkan tugas &amp; kuis pada pertemuan ini</span>
+                            </label>
+                            <label class="form-check">
+                                <input type="checkbox" name="publish_assignments" value="1" class="form-check-input">
+                                <span class="form-check-label">Langsung publikasikan tugas/kuis yang disalin</span>
+                                <span class="form-hint d-block">Jika tidak dicentang, tugas/kuis tersimpan sebagai Draft.</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-link" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary" data-loading="Menyalin…"><i class="ti ti-copy me-1"></i>Salin Pertemuan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
 @endif
 
 {{-- Modal preview materi (PDF) — tersedia untuk dosen & mahasiswa --}}
@@ -677,8 +781,8 @@
 
     // Buka/tutup semua pertemuan sekaligus (memudahkan menelusuri materi).
     (function () {
-        var bs = window.bootstrap;
-        if (!bs) return;
+        var bs = window.bootstrap || (window.tabler && (window.tabler.bootstrap || window.tabler));
+        if (!bs || !bs.Collapse) return;
         var panels = function () { return document.querySelectorAll('.collapse[id^="meeting-"]'); };
         function setAll(open) {
             panels().forEach(function (el) {
@@ -690,6 +794,20 @@
         var k = document.getElementById('collapse-all-meetings');
         if (e) e.addEventListener('click', function () { setAll(true); });
         if (k) k.addEventListener('click', function () { setAll(false); });
+    })();
+
+    // Modal salin pertemuan: isi action form & label pertemuan yang dipilih.
+    (function () {
+        var modal = document.getElementById('modal-duplicate-meeting');
+        if (!modal) return;
+        var form = document.getElementById('duplicate-meeting-form');
+        var labelEl = document.getElementById('duplicate-meeting-label');
+        modal.addEventListener('show.bs.modal', function (e) {
+            var btn = e.relatedTarget;
+            if (!btn) return;
+            form.setAttribute('action', btn.getAttribute('data-duplicate-url') || '');
+            labelEl.textContent = btn.getAttribute('data-meeting-label') || '—';
+        });
     })();
 </script>
 @endpush

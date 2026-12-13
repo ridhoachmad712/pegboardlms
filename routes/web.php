@@ -193,6 +193,7 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
         Route::post('/courses/{course}/meetings', [MeetingController::class, 'store'])->name('meetings.store');
         Route::post('/courses/{course}/meetings/generate', [MeetingController::class, 'generate'])->name('meetings.generate');
         Route::put('/meetings/{meeting}', [MeetingController::class, 'update'])->name('meetings.update');
+        Route::post('/meetings/{meeting}/duplicate', [MeetingController::class, 'duplicate'])->name('meetings.duplicate');
         Route::delete('/meetings/{meeting}', [MeetingController::class, 'destroy'])->name('meetings.destroy');
 
         // Materi
@@ -205,6 +206,7 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
         Route::post('/courses/{course}/assignments', [AssignmentController::class, 'store'])->name('assignments.store');
         Route::get('/assignments/{assignment}/edit', [AssignmentController::class, 'edit'])->name('assignments.edit');
         Route::put('/assignments/{assignment}', [AssignmentController::class, 'update'])->name('assignments.update');
+        Route::post('/assignments/{assignment}/duplicate', [AssignmentController::class, 'duplicate'])->name('assignments.duplicate');
         Route::delete('/assignments/{assignment}', [AssignmentController::class, 'destroy'])->name('assignments.destroy');
         Route::post('/submissions/{submission}/grade', [SubmissionController::class, 'grade'])->name('submissions.grade');
         Route::get('/assignments/{assignment}/grading/{submission?}', [GradingController::class, 'show'])->name('grading.show');

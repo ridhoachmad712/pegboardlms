@@ -18,6 +18,43 @@
     </div>
 @endsection
 
+@push('scripts')
+<script>
+(function () {
+    var form = document.getElementById('grades-form');
+    if (!form) return;
+    var inputs = Array.from(form.querySelectorAll('.js-grade-input'));
+    if (!inputs.length) return;
+
+    var bar = document.createElement('div');
+    bar.id = 'grades-sticky-save';
+    bar.className = 'lms-sticky-save-bar d-none';
+    bar.innerHTML =
+        '<div class="small fw-semibold me-auto"><span id="grades-changed-count">0</span> nilai diubah dan belum disimpan</div>' +
+        '<button type="button" class="btn btn-sm" id="grades-reset-btn">Batal</button>' +
+        '<button type="submit" class="btn btn-sm btn-primary"><i class="ti ti-device-floppy me-1"></i>Simpan Nilai</button>';
+    form.appendChild(bar);
+
+    var countEl = bar.querySelector('#grades-changed-count');
+    function syncBar() {
+        var changed = inputs.filter(function (el) { return el.value !== (el.dataset.initial || ''); }).length;
+        countEl.textContent = changed;
+        bar.classList.toggle('d-none', changed === 0);
+    }
+
+    inputs.forEach(function (el) {
+        el.addEventListener('input', syncBar);
+        el.addEventListener('change', syncBar);
+    });
+
+    bar.querySelector('#grades-reset-btn').addEventListener('click', function () {
+        inputs.forEach(function (el) { el.value = el.dataset.initial || ''; });
+        syncBar();
+    });
+})();
+</script>
+@endpush
+
 @section('content')
 @include('courses._hero')
 
@@ -35,9 +72,18 @@
     </div>
 @endif
 @if (($unlinkedGraded ?? 0) > 0)
-    <div class="alert alert-warning d-flex align-items-center" role="alert">
-        <i class="ti ti-link-off me-2 fs-3"></i>
-        <div>Ada <strong>{{ $unlinkedGraded }}</strong> tugas/kuis yang sudah dinilai tapi <strong>belum ditautkan</strong> ke komponen nilai, jadi nilainya tidak masuk rekap. Buka tugas → Edit → pilih <em>Komponen Nilai</em>.</div>
+    <div class="alert alert-warning d-flex align-items-start" role="alert">
+        <i class="ti ti-link-off me-2 fs-3 mt-1 flex-shrink-0"></i>
+        <div>
+            <div>Ada <strong>{{ $unlinkedGraded }}</strong> tugas/kuis yang sudah dinilai tapi <strong>belum ditautkan</strong> ke komponen nilai, jadi nilainya tidak masuk rekap.</div>
+            @if (($unlinkedAssignments ?? collect())->isNotEmpty())
+                <div class="d-flex flex-wrap gap-1 mt-2">
+                    @foreach ($unlinkedAssignments as $ua)
+                        <a href="{{ route('assignments.edit', $ua) }}" class="btn btn-sm"><i class="ti ti-edit me-1"></i>{{ $ua->title }}</a>
+                    @endforeach
+                </div>
+            @endif
+        </div>
     </div>
 @endif
 
@@ -63,7 +109,7 @@
         <div class="card-body"><x-empty-state icon="ti-users" title="Belum ada mahasiswa" /></div>
     @else
         @php($editable = ! $course->isCompleted())
-        <form method="POST" action="{{ route('grades.saveManual', $course) }}" data-warn-unsaved>
+        <form method="POST" action="{{ route('grades.saveManual', $course) }}" id="grades-form" data-warn-unsaved>
             @csrf
             <div class="card-body py-2 border-bottom d-flex align-items-center gap-2 flex-wrap">
                 <input type="text" class="form-control form-control-sm" style="max-width:240px" placeholder="Cari mahasiswa…" data-table-search="#tbl-rekap">
@@ -111,8 +157,9 @@
                                         <td class="text-center" style="min-width:92px">
                                             <input type="number" name="scores[{{ $c->id }}][{{ $row['student']->id }}]"
                                                    value="{{ $isOverride ? \App\Support\Grades::num($val) : '' }}"
+                                                   data-initial="{{ $isOverride ? \App\Support\Grades::num($val) : '' }}"
                                                    min="0" max="100" step="0.01"
-                                                   class="form-control form-control-sm text-center @if ($isOverride) fw-bold text-orange @endif"
+                                                   class="form-control form-control-sm text-center js-grade-input @if ($isOverride) fw-bold text-orange @endif"
                                                    placeholder="{{ is_null($val) ? 'auto' : \App\Support\Grades::num($val) }}"
                                                    title="Otomatis: {{ is_null($val) ? '—' : \App\Support\Grades::num($val) }}. Isi untuk override; kosongkan untuk kembali otomatis.">
                                         </td>
@@ -120,7 +167,8 @@
                                         <td class="text-center" style="min-width:84px">
                                             <input type="number" name="scores[{{ $c->id }}][{{ $row['student']->id }}]"
                                                    value="{{ is_null($val) ? '' : \App\Support\Grades::num($val) }}"
-                                                   min="0" max="100" step="0.01" class="form-control form-control-sm text-center" placeholder="—">
+                                                   data-initial="{{ is_null($val) ? '' : \App\Support\Grades::num($val) }}"
+                                                   min="0" max="100" step="0.01" class="form-control form-control-sm text-center js-grade-input" placeholder="—">
                                         </td>
                                     @endif
                                 @endforeach
@@ -223,3 +271,40 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    var form = document.getElementById('grades-form');
+    if (!form) return;
+    var inputs = Array.from(form.querySelectorAll('.js-grade-input'));
+    if (!inputs.length) return;
+
+    var bar = document.createElement('div');
+    bar.id = 'grades-sticky-save';
+    bar.className = 'lms-sticky-save-bar d-none';
+    bar.innerHTML =
+        '<div class="small fw-semibold me-auto"><span id="grades-changed-count">0</span> nilai diubah dan belum disimpan</div>' +
+        '<button type="button" class="btn btn-sm" id="grades-reset-btn">Batal</button>' +
+        '<button type="submit" class="btn btn-sm btn-primary"><i class="ti ti-device-floppy me-1"></i>Simpan Nilai</button>';
+    form.appendChild(bar);
+
+    var countEl = bar.querySelector('#grades-changed-count');
+    function syncBar() {
+        var changed = inputs.filter(function (el) { return el.value !== (el.dataset.initial || ''); }).length;
+        countEl.textContent = changed;
+        bar.classList.toggle('d-none', changed === 0);
+    }
+
+    inputs.forEach(function (el) {
+        el.addEventListener('input', syncBar);
+        el.addEventListener('change', syncBar);
+    });
+
+    bar.querySelector('#grades-reset-btn').addEventListener('click', function () {
+        inputs.forEach(function (el) { el.value = el.dataset.initial || ''; });
+        syncBar();
+    });
+})();
+</script>
+@endpush

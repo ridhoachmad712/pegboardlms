@@ -57,15 +57,37 @@
     </div>
 @endif
 
-{{-- Desktop/tablet: clean underline tabs --}}
+{{-- Desktop/tablet: clean underline tabs (kelompok utama + dropdown Lainnya untuk dosen) --}}
 @unless ($mobileOnly)
-    <nav class="v3-underline-tabs {{ $insideHero ? '' : 'v3-underline-tabs--standalone' }} d-none d-md-flex" aria-label="Bagian mata kuliah">
-        @foreach ($subnav as [$route, $icon, $label, $params, $patterns])
-            <a class="v3-underline-tab {{ request()->routeIs($patterns) ? 'active' : '' }}" href="{{ route($route, $params) }}">
-                <x-icon :name="$icon" :active="request()->routeIs($patterns)" /><span>{{ $label }}</span>
-            </a>
-        @endforeach
-    </nav>
+    @php($primaryNav = auth()->user()->isDosen() ? array_slice($subnav, 0, 7) : $subnav)
+    @php($moreNav = auth()->user()->isDosen() ? array_slice($subnav, 7) : [])
+    @php($moreActive = collect($moreNav)->contains(fn ($it) => request()->routeIs($it[4])))
+    <div class="v3-underline-tabs-wrap {{ $insideHero ? '' : 'v3-underline-tabs-wrap--standalone' }} d-none d-md-flex">
+        <nav class="v3-underline-tabs" aria-label="Bagian mata kuliah">
+            @foreach ($primaryNav as [$route, $icon, $label, $params, $patterns])
+                <a class="v3-underline-tab {{ request()->routeIs($patterns) ? 'active' : '' }}" href="{{ route($route, $params) }}">
+                    <x-icon :name="$icon" :active="request()->routeIs($patterns)" /><span>{{ $label }}</span>
+                    @if ($route === 'assignments.index' && ($subnavUngradedCount ?? 0) > 0)
+                        <span class="badge bg-orange-lt rounded-pill ms-1" style="font-size:.66rem;padding:.15em .45em;">{{ $subnavUngradedCount }}</span>
+                    @endif
+                </a>
+            @endforeach
+        </nav>
+        @if (! empty($moreNav))
+            <div class="dropdown v3-underline-more">
+                <button type="button" class="v3-underline-tab border-0 bg-transparent dropdown-toggle {{ $moreActive ? 'active' : '' }}" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span>Lainnya</span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end">
+                    @foreach ($moreNav as [$route, $icon, $label, $params, $patterns])
+                        <a class="dropdown-item d-flex align-items-center gap-2 {{ request()->routeIs($patterns) ? 'active' : '' }}" href="{{ route($route, $params) }}">
+                            <x-icon :name="$icon" :active="request()->routeIs($patterns)" /><span>{{ $label }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+    </div>
 @endunless
 
 @once

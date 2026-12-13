@@ -48,6 +48,11 @@
                     <a href="{{ route('submissions.downloadAll', $assignment) }}" class="dropdown-item"><i class="ti ti-file-zip me-2"></i>Unduh semua (ZIP)</a>
                 @endif
                 <a href="{{ route('assignments.edit', $assignment) }}" class="dropdown-item"><i class="ti ti-edit me-2"></i>Edit Tugas</a>
+                @if (! $assignment->course->isCompleted() && ($duplicateTargetCourses ?? collect())->isNotEmpty())
+                    <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modal-duplicate-assignment">
+                        <i class="ti ti-copy me-2"></i>Salin ke kelas lain
+                    </button>
+                @endif
                 <div class="dropdown-divider"></div>
                 <form method="POST" action="{{ route('assignments.destroy', $assignment) }}" data-confirm="Hapus tugas ini beserta seluruh pengumpulan?">
                     @csrf @method('DELETE')
@@ -354,6 +359,7 @@
     </div>
 </div>
 
+@include('assignments._duplicate-modal')
 @endsection
 
 @push('scripts')

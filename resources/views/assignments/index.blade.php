@@ -76,46 +76,74 @@
             @endforeach
         </div>
     @else
-    <div class="row g-3">
-        @foreach ($assignments as $a)
-            @php($sub = $mySubs[$a->id] ?? null)
-            <div class="col-12 col-md-6">
-                <div class="card card-lift h-100 d-flex flex-column">
-                    <div class="card-body flex-fill">
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="avatar bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt flex-shrink-0"><x-icon :name="$a->isQuiz() ? 'ti-help-circle' : 'ti-file-text'" :size="22" /></span>
-                            <div class="min-w-0 flex-fill">
-                                <div class="d-flex align-items-start gap-2">
-                                    <a href="{{ route('assignments.show', $a) }}" class="fw-bold text-reset text-decoration-none line-clamp-2 flex-fill">{{ $a->title }}</a>
-                                    <span class="badge bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt rounded-pill flex-shrink-0">{{ $a->isExternalQuiz() ? 'Kuis eksternal' : ucfirst($a->type) }}</span>
-                                </div>
-                                <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
-                                    @unless ($a->published)
-                                        <span class="badge bg-secondary-lt rounded-pill"><i class="ti ti-eye-off me-1"></i>Draft</span>
-                                    @endunless
-                                    @if ($a->isGroup())
-                                        <span class="badge bg-teal-lt rounded-pill"><i class="ti ti-users me-1"></i>Kelompok</span>
-                                    @endif
-                                    <x-due :date="$a->deadline" />
-                                    @if ($a->deadline)<span class="text-secondary small">{{ $a->deadline->translatedFormat('d M Y, H:i') }}</span>@endif
-                                </div>
-                                <div class="mt-2">
-                                    @if (auth()->user()->isDosen() && ! $course->isCompleted())
-                                        <span class="text-secondary small"><i class="ti ti-users me-1"></i>{{ $a->submissions_count }} {{ $a->isExternalQuiz() ? 'nilai diinput' : 'pengumpulan' }}</span>
-                                    @else
-                                        @php($learningStatus = $sub?->isGraded() ? 'graded' : ($sub?->submitted_at ? ($sub->isLate() ? 'late' : 'submitted') : ($a->isPastDeadline() ? 'overdue' : 'not_started')))
-                                        <x-learning-status :status="$learningStatus" :score="$sub?->score" :max-score="$a->max_score" />
-                                    @endif
+    @php($totalUngradedAssignments = $assignments->where('ungraded_count', '>', 0)->count())
+    <div x-data="{ filter: 'all', q: '' }">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <ul class="nav nav-pills gap-1 mobile-segmented">
+                <li class="nav-item"><button type="button" class="nav-link" :class="{ 'active': filter === 'all' }" @click="filter = 'all'">Semua</button></li>
+                <li class="nav-item">
+                    <button type="button" class="nav-link" :class="{ 'active': filter === 'ungraded' }" @click="filter = 'ungraded'">
+                        Perlu dinilai
+                        @if ($totalUngradedAssignments > 0)<span class="badge bg-orange-lt rounded-pill ms-1">{{ $totalUngradedAssignments }}</span>@endif
+                    </button>
+                </li>
+                <li class="nav-item"><button type="button" class="nav-link" :class="{ 'active': filter === 'tugas' }" @click="filter = 'tugas'">Tugas</button></li>
+                <li class="nav-item"><button type="button" class="nav-link" :class="{ 'active': filter === 'kuis' }" @click="filter = 'kuis'">Kuis</button></li>
+            </ul>
+            <input type="search" class="form-control form-control-sm ms-md-auto" style="max-width:220px" placeholder="Cari tugas atau kuis…" x-model="q" aria-label="Cari tugas atau kuis">
+        </div>
+
+        <div class="row g-3">
+            @foreach ($assignments as $a)
+                @php($sub = $mySubs[$a->id] ?? null)
+                @php($ungradedCount = (int) ($a->ungraded_count ?? 0))
+                <div class="col-12 col-md-6"
+                     x-show="(filter === 'all' || (filter === 'ungraded' && {{ $ungradedCount }} > 0) || (filter === '{{ $a->type }}')) && (q.trim() === '' || {{ \Illuminate\Support\Js::from(\Illuminate\Support\Str::lower($a->title)) }}.includes(q.trim().toLowerCase()))">
+                    <div class="card card-lift h-100 d-flex flex-column">
+                        <div class="card-body flex-fill">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="avatar bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt flex-shrink-0"><x-icon :name="$a->isQuiz() ? 'ti-help-circle' : 'ti-file-text'" :size="22" /></span>
+                                <div class="min-w-0 flex-fill">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <a href="{{ route('assignments.show', $a) }}" class="fw-bold text-reset text-decoration-none line-clamp-2 flex-fill">{{ $a->title }}</a>
+                                        <span class="badge bg-{{ $a->isQuiz() ? 'purple' : 'blue' }}-lt rounded-pill flex-shrink-0">{{ $a->isExternalQuiz() ? 'Kuis eksternal' : ucfirst($a->type) }}</span>
+                                    </div>
+                                    <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
+                                        @unless ($a->published)
+                                            <span class="badge bg-secondary-lt rounded-pill"><i class="ti ti-eye-off me-1"></i>Draft</span>
+                                        @endunless
+                                        @if ($a->isGroup())
+                                            <span class="badge bg-teal-lt rounded-pill"><i class="ti ti-users me-1"></i>Kelompok</span>
+                                        @endif
+                                        <x-due :date="$a->deadline" />
+                                        @if ($a->deadline)<span class="text-secondary small">{{ $a->deadline->translatedFormat('d M Y, H:i') }}</span>@endif
+                                    </div>
+                                    <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
+                                        @if (auth()->user()->isDosen() && ! $course->isCompleted())
+                                            <span class="text-secondary small"><i class="ti ti-users me-1"></i>{{ $a->submissions_count }} {{ $a->isExternalQuiz() ? 'nilai diinput' : 'pengumpulan' }}</span>
+                                            @if ($ungradedCount > 0)
+                                                <span class="badge bg-orange-lt rounded-pill">{{ $ungradedCount }} perlu dinilai</span>
+                                            @endif
+                                        @else
+                                            @php($learningStatus = $sub?->isGraded() ? 'graded' : ($sub?->submitted_at ? ($sub->isLate() ? 'late' : 'submitted') : ($a->isPastDeadline() ? 'overdue' : 'not_started')))
+                                            <x-learning-status :status="$learningStatus" :score="$sub?->score" :max-score="$a->max_score" />
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="card-footer d-flex justify-content-end">
-                        <a href="{{ route('assignments.show', $a) }}" class="btn btn-sm btn-primary w-100 w-sm-auto"><i class="ti ti-folder-open me-1"></i>Buka</a>
+                        <div class="card-footer d-flex justify-content-end gap-2">
+                            @if ($ungradedCount > 0 && ! $a->isQuiz() && auth()->user()->isDosen() && ! $course->isCompleted())
+                                <a href="{{ route('grading.show', $a) }}" class="btn btn-sm btn-primary"><i class="ti ti-checkup-list me-1"></i>Mulai menilai</a>
+                                <a href="{{ route('assignments.show', $a) }}" class="btn btn-sm">Detail</a>
+                            @else
+                                <a href="{{ route('assignments.show', $a) }}" class="btn btn-sm w-100 w-sm-auto"><i class="ti ti-folder-open me-1"></i>Buka</a>
+                            @endif
+                        </div>
                     </div>
                 </div>
-            </div>
-        @endforeach
+            @endforeach
+        </div>
     </div>
     @endif
 @endif

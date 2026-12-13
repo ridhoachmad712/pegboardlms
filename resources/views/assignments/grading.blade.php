@@ -177,6 +177,24 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @if ($assignment->description || $assignment->hasInstructionFile())
+                        <div class="mb-3" x-data="{ open: false }">
+                            <button type="button" class="btn btn-sm w-100 justify-content-between" @click="open = !open" :aria-expanded="open">
+                                <span><i class="ti ti-file-text me-1"></i>Lihat instruksi tugas</span>
+                                <x-icon name="chevron-down" :size="15" />
+                            </button>
+                            <div x-show="open" x-cloak class="mt-2 p-2 rounded-3 border bg-body-tertiary small" style="max-height:180px;overflow:auto;">
+                                @if ($assignment->description)
+                                    <div class="content-prose" style="white-space:pre-line">{{ $assignment->description }}</div>
+                                @endif
+                                @if ($assignment->hasInstructionFile())
+                                    <a href="{{ route('assignments.instruction.download', $assignment) }}" class="btn btn-sm mt-2">
+                                        <i class="ti ti-download me-1"></i>{{ $assignment->instruction_file_name }}
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                     @if (! $course->isCompleted() && ! \App\Support\Monitoring::active())
                         <div class="mb-3">
                             <button type="button" id="btn-ai-grade" class="btn btn-sm w-100"
@@ -213,6 +231,19 @@
                     <div>
                         <label class="form-label" for="feedback">Feedback</label>
                         <textarea name="feedback" id="feedback" class="form-control" rows="5" placeholder="Catatan untuk {{ $isGroup ? 'kelompok' : 'mahasiswa' }} (opsional)">{{ old('feedback', $submission->feedback) }}</textarea>
+                        @unless ($course->isCompleted() || \App\Support\Monitoring::active())
+                            <div class="d-flex flex-wrap gap-1 mt-2" aria-label="Komentar cepat">
+                                @foreach ([
+                                    'Sudah sesuai instruksi.',
+                                    'Analisis baik & terstruktur.',
+                                    'Perlu pendalaman materi & argumen.',
+                                    'Perbaiki format penulisan & sitasi.',
+                                    'Harap kumpulkan tepat waktu berikutnya.',
+                                ] as $chip)
+                                    <button type="button" class="quick-feedback-chip" data-feedback-chip="{{ $chip }}">+ {{ \Illuminate\Support\Str::limit($chip, 24) }}</button>
+                                @endforeach
+                            </div>
+                        @endunless
                     </div>
                 </div>
                 <div class="card-footer">
@@ -303,6 +334,19 @@
     }
     inputs.forEach(function (i) { i.addEventListener('input', recalc); });
     recalc();
+
+    // Chip feedback cepat di Ruang Penilaian.
+    document.querySelectorAll('[data-feedback-chip]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+            var fb = document.getElementById('feedback');
+            if (!fb) return;
+            var txt = chip.getAttribute('data-feedback-chip') || '';
+            if (!txt) return;
+            fb.value = fb.value.trim() ? (fb.value.trimEnd() + '\n' + txt) : txt;
+            dirty = true;
+            fb.focus();
+        });
+    });
 
     // Asisten Penilaian AI (mengisi draf nilai/rubrik & feedback tanpa langsung menyimpan).
     var aiBtn = document.getElementById('btn-ai-grade');

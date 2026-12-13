@@ -86,6 +86,63 @@ class AppServiceProvider extends ServiceProvider
             $view->with('navUnreadCount', $unread)->with('navNotifications', $recent);
         });
 
+        // Switcher lintas kelas pada header mata kuliah
+        View::composer('courses._hero', function ($view) {
+            $user = auth()->user();
+            if (! $user) {
+                $view->with('switcherCourses', collect())->with('switcherRoute', 'courses.show');
+
+                return;
+            }
+
+            $courses = ($user->isDosen() ? $user->teachingCourses() : $user->enrolledCourses())
+                ->where('courses.status', \App\Models\Course::STATUS_ACTIVE)
+                ->orderBy('courses.name')
+                ->orderBy('courses.class_name')
+                ->get(['courses.id', 'courses.name', 'courses.code', 'courses.class_name']);
+
+            $tabRoutes = [
+                'courses.show', 'courses.materials', 'courses.students',
+                'assignments.index', 'attendance.index', 'grades.index',
+                'forum.index', 'announcements.index', 'syllabus.show',
+                'analytics.index', 'reports.index',
+            ];
+            $current = request()->route()?->getName();
+            $switcherRoute = in_array($current, $tabRoutes, true) ? $current : 'courses.show';
+
+            $view->with('switcherCourses', $courses)->with('switcherRoute', $switcherRoute);
+        });
+
+        // Badge jumlah pengumpulan belum dinilai pada subnavigasi kelas (khusus dosen)
+        View::composer('courses._subnav', function ($view) {
+            $user = auth()->user();
+            $course = $view->getData()['course'] ?? null;
+            $ungraded = 0;
+
+            if ($user?->isDosen() && $course instanceof \App\Models\Course) {
+                $ungraded = $course->submissions()
+                    ->whereNotNull('submissions.submitted_at')
+                    ->whereNull('submissions.score')
+                    ->count();
+            }
+
+            $view->with('subnavUngradedCount', $ungraded);
+        });
+
+        // Daftar kelas tujuan untuk modal salin tugas/kuis/pertemuan ke kelas paralel
+        View::composer(['courses.show', 'assignments._duplicate-modal'], function ($view) {
+            $user = auth()->user();
+            $targets = $user?->isDosen()
+                ? $user->teachingCourses()
+                    ->where('status', \App\Models\Course::STATUS_ACTIVE)
+                    ->orderBy('name')
+                    ->orderBy('class_name')
+                    ->get(['id', 'name', 'code', 'class_name'])
+                : collect();
+
+            $view->with('duplicateTargetCourses', $targets);
+        });
+
         $this->registerActivityLogging();
         $this->registerHairlineIconCompiler();
     }

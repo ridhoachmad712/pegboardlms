@@ -7,6 +7,7 @@ use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\User;
 use App\Services\AiGrader;
+use App\Services\CourseContentCloner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -28,7 +29,10 @@ class AssignmentController extends Controller
         $user = $request->user();
         $assignments = $course->assignments()
             ->when($user->isMahasiswa(), fn ($query) => $query->where('published', true))
-            ->withCount('submissions')
+            ->withCount([
+                'submissions',
+                'submissions as ungraded_count' => fn ($q) => $q->whereNotNull('submitted_at')->whereNull('score'),
+            ])
             ->get();
 
         $mySubs = $user->isMahasiswa()
@@ -181,6 +185,27 @@ class AssignmentController extends Controller
 
         return redirect()->route('courses.show', $course)
             ->with('status', 'Berhasil dihapus.');
+    }
+
+    public function duplicate(Request $request, Assignment $assignment, CourseContentCloner $cloner): RedirectResponse
+    {
+        abort_unless($request->user()->isDosen() && $assignment->course->user_id === $request->user()->id, 403);
+
+        $data = $request->validate([
+            'target_course_id' => ['required', 'integer', 'exists:courses,id'],
+            'publish' => ['nullable', 'boolean'],
+        ]);
+
+        $targetCourse = Course::findOrFail($data['target_course_id']);
+        $this->ensureCourseOwner($request, $targetCourse);
+
+        $publish = (bool) ($data['publish'] ?? false);
+        $copy = $cloner->cloneAssignment($assignment, $targetCourse, null, $publish);
+
+        $statusLabel = $publish ? 'sudah dipublikasikan' : 'disimpan sebagai Draft';
+
+        return redirect()->route('assignments.show', $copy)
+            ->with('status', ($assignment->isQuiz() ? 'Kuis' : 'Tugas')." berhasil disalin ke {$targetCourse->name} ({$statusLabel}).");
     }
 
     public function downloadInstruction(Request $request, Assignment $assignment): StreamedResponse

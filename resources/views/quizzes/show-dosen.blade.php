@@ -22,6 +22,11 @@
             </button>
             <div class="dropdown-menu dropdown-menu-end">
                 <a href="{{ route('assignments.edit', $assignment) }}" class="dropdown-item"><i class="ti ti-edit me-2"></i>Edit Kuis</a>
+                @if (! $assignment->course->isCompleted() && ($duplicateTargetCourses ?? collect())->isNotEmpty())
+                    <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modal-duplicate-assignment">
+                        <i class="ti ti-copy me-2"></i>Salin ke kelas lain
+                    </button>
+                @endif
                 <div class="dropdown-divider"></div>
                 <form method="POST" action="{{ route('assignments.destroy', $assignment) }}" data-confirm="Hapus kuis ini?">
                     @csrf @method('DELETE')
@@ -93,4 +98,5 @@
         </div>
     </div>
 </div>
+@include('assignments._duplicate-modal')
 @endsection

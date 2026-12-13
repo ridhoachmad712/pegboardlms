@@ -146,6 +146,7 @@ class CourseController extends Controller
         $course->load([
             'lecturer',
             'meetings.materials',
+            'meetings.tokens',
             // Mahasiswa hanya melihat tugas/kuis yang sudah dipublikasikan
             'meetings.assignments' => fn ($q) => $isDosen ? $q : $q->where('published', true),
         ]);
@@ -157,9 +158,14 @@ class CourseController extends Controller
         $studentSubmissions = collect();
         $nextAssignment = null;
         $nextMeeting = null;
+        $activeMeetingId = null;
+        $activeAttendanceMeeting = null;
 
         if ($isDosen) {
             $readiness = $this->completionReadiness($course, $calc);
+            $activeMeetingId = ($course->meetings->first(fn ($m) => $m->date?->isToday())
+                ?? $course->meetings->filter(fn ($m) => $m->date && ! $m->date->isFuture())->sortByDesc('number')->first()
+                ?? $course->meetings->sortByDesc('number')->first())?->id;
         } else {
             Meeting::hideLockedMaterials($course->meetings);
 
@@ -186,11 +192,15 @@ class CourseController extends Controller
             $nextAssignment = $studentAssignments->first(fn ($assignment) => ! $studentSubmissions->has($assignment->id));
             $nextMeeting = $course->meetings->first(fn ($meeting) => $meeting->date && $meeting->date->isToday())
                 ?? $course->meetings->first(fn ($meeting) => $meeting->date && $meeting->date->isFuture());
+            $activeAttendanceMeeting = $course->meetings->first(
+                fn ($meeting) => $meeting->attendanceOpen() && ! $myAttendance->has($meeting->id)
+            );
         }
 
         return view('courses.show', compact(
             'course', 'isDosen', 'readiness', 'myAttendance',
-            'studentAssignments', 'studentSubmissions', 'nextAssignment', 'nextMeeting'
+            'studentAssignments', 'studentSubmissions', 'nextAssignment', 'nextMeeting',
+            'activeMeetingId', 'activeAttendanceMeeting'
         ));
     }
 

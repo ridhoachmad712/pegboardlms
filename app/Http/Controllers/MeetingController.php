@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\Meeting;
+use App\Services\CourseContentCloner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -130,6 +131,32 @@ class MeetingController extends Controller
         $meeting->delete();
 
         return back()->with('status', 'Pertemuan berhasil dihapus.');
+    }
+
+    public function duplicate(Request $request, Meeting $meeting, CourseContentCloner $cloner): RedirectResponse
+    {
+        abort_unless($meeting->course->user_id === $request->user()->id, 403);
+
+        $data = $request->validate([
+            'target_course_id' => ['required', 'integer', 'exists:courses,id'],
+            'include_materials' => ['nullable', 'boolean'],
+            'include_assignments' => ['nullable', 'boolean'],
+            'publish_assignments' => ['nullable', 'boolean'],
+        ]);
+
+        $targetCourse = Course::findOrFail($data['target_course_id']);
+        $this->authorizeOwner($request, $targetCourse);
+
+        $copy = $cloner->cloneMeeting(
+            $meeting,
+            $targetCourse,
+            $request->boolean('include_materials', true),
+            $request->boolean('include_assignments', true),
+            $request->boolean('publish_assignments', false),
+        );
+
+        return redirect()->route('courses.show', $targetCourse)
+            ->with('status', "Pertemuan P{$copy->number} ({$copy->topic}) berhasil disalin ke {$targetCourse->name}.");
     }
 
     private function authorizeOwner(Request $request, Course $course): void

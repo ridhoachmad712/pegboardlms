@@ -24,9 +24,14 @@
 
     @forelse ($course->meetings->sortByDesc('number') as $meeting)
         @php($isLatest = $meeting->id === $latestMeetingId)
-        <section class="card mb-3 overflow-hidden material-meeting" x-show="query === '' || $el.textContent.toLowerCase().includes(query.toLowerCase())">
-            <button type="button" class="card-header w-100 border-0 text-start d-flex align-items-start gap-2 py-3 {{ $isLatest ? '' : 'collapsed' }}"
-                    data-bs-toggle="collapse" data-bs-target="#meeting-materials-{{ $meeting->id }}" aria-expanded="{{ $isLatest ? 'true' : 'false' }}" aria-controls="meeting-materials-{{ $meeting->id }}">
+        <section class="card mb-3 overflow-hidden material-meeting"
+                 x-data="{ open: {{ $isLatest ? 'true' : 'false' }} || window.location.hash === '#meeting-materials-{{ $meeting->id }}' }"
+                 x-show="query === '' || $el.textContent.toLowerCase().includes(query.toLowerCase())">
+            <button type="button" class="card-header w-100 border-0 text-start d-flex align-items-start gap-2 py-3"
+                    :class="{ 'collapsed': !(open || query.trim() !== '') }"
+                    @click="open = !open"
+                    :aria-expanded="open || query.trim() !== ''"
+                    aria-controls="meeting-materials-{{ $meeting->id }}">
                 <span class="badge bg-blue-lt flex-shrink-0">P{{ $meeting->number }}</span>
                 <span class="min-w-0 flex-fill">
                     <span class="d-block fw-bold material-title">{{ $meeting->topic }}</span>
@@ -42,7 +47,7 @@
                 <i class="ti ti-chevron-down material-chevron text-secondary flex-shrink-0 mt-1"></i>
             </button>
 
-            <div class="collapse {{ $isLatest ? 'show' : '' }}" id="meeting-materials-{{ $meeting->id }}">
+            <div class="collapse" :class="{ 'show': open || query.trim() !== '' }" id="meeting-materials-{{ $meeting->id }}">
                 <div class="list-group list-group-flush">
                     @forelse ($meeting->materials as $material)
                         @php($extension = $material->isFile() ? strtolower(pathinfo($material->path ?? '', PATHINFO_EXTENSION)) : null)

@@ -104,15 +104,16 @@
                     <h3 class="card-title mb-0">Perlu Perhatian <i class="ti ti-alert-triangle ms-1" style="color:var(--v3-amber);"></i></h3>
                     <a href="{{ route('activities.index') }}" class="btn btn-sm ms-auto">{{ $activity['total'] }} aktivitas</a>
                 </div>
-                <div class="card-body">
-                    <div class="d-flex align-items-start gap-3">
+                <div class="list-group list-group-flush">
+                    <a href="{{ $next['url'] ?? route('activities.index') }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
                         <span class="v3-ico-sq v3-ico-tone-amber"><i class="ti ti-bolt"></i></span>
                         <div class="min-w-0 flex-fill">
                             <div class="fw-bold responsive-item-title">{{ $next['title'] }}</div>
                             <div class="text-secondary small responsive-item-title">{{ $next['subtitle'] }}</div>
                             <div class="small mt-1 fw-semibold" style="color:var(--v3-coral);">{{ $next['meta'] }}</div>
                         </div>
-                    </div>
+                        <i class="ti ti-chevron-right text-secondary flex-shrink-0"></i>
+                    </a>
                 </div>
             </div>
         @endif
