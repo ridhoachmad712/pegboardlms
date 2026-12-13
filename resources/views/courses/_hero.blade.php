@@ -4,7 +4,7 @@
 @endphp
 <div @class(['card mb-3 course-hero overflow-hidden', 'd-none d-md-block' => auth()->user()->isMahasiswa() && ! request()->routeIs('courses.show')])>
     <div class="card-body py-3 d-flex flex-wrap align-items-center gap-3">
-        <span class="v3-ico-sq text-white flex-shrink-0" style="width:2.5rem;height:2.5rem;border-radius:10px;font-size:1.25rem;background:var(--v3-blue);"><i class="ti ti-book"></i></span>
+        <span class="v3-ico-sq v3-ico-tone-blue flex-shrink-0" style="width:2.5rem;height:2.5rem;border-radius:10px;font-size:1.25rem;"><i class="ti ti-book"></i></span>
         <div class="me-auto" style="min-width:0">
             <div class="course-hero-title mb-0">{{ $course->name }}</div>
             @unless (auth()->user()->isDosen())
@@ -42,12 +42,3 @@
         @include('courses._subnav', ['insideHero' => false, 'mobileOnly' => true])
     </div>
 @endif
-
-@push('styles')
-<style>
-    @media (max-width:575.98px) {
-        body.student-mobile-ui .course-hero .course-hero-meta { display:none !important; }
-        body.student-mobile-ui .course-hero .card-body { padding:0.9rem 0.95rem; }
-    }
-</style>
-@endpush

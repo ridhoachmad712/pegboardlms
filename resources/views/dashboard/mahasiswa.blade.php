@@ -9,9 +9,9 @@
 
 {{-- Peringatan kehadiran rendah (<75%) --}}
 @if ($lowAttendance->isNotEmpty())
-    <div class="card mb-3" style="border-color:rgba(230,113,87,.35);">
+    <div class="card mb-3" style="border-color:color-mix(in srgb, var(--v3-coral) 32%, transparent);">
         <div class="card-body py-3 d-flex align-items-start gap-3">
-            <span class="v3-ico-sq text-white" style="background:var(--v3-coral);"><i class="ti ti-alert-triangle"></i></span>
+            <span class="v3-ico-sq v3-ico-tone-coral"><i class="ti ti-alert-triangle"></i></span>
             <div class="min-w-0">
                 <div class="fw-bold">Peringatan Kehadiran (&lt; 75%)</div>
                 <div class="small text-secondary">
@@ -37,7 +37,7 @@
     @endforeach
 </div>
 
-@php($v3Colors = ['var(--v3-blue)', 'var(--v3-teal)', 'var(--v3-green)', 'var(--v3-coral)', 'var(--v3-amber)'])
+@php($v3Tones = ['blue', 'teal', 'green', 'coral', 'amber'])
 
 <div class="row g-3 align-items-start">
     {{-- Kolom Kiri: Kelas Saya + Ringkasan Kehadiran --}}
@@ -57,7 +57,7 @@
                 <div class="list-group list-group-flush">
                     @foreach ($courses as $idx => $course)
                         <a href="{{ route('courses.show', $course) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
-                            <span class="v3-ico-circle text-white" style="background:{{ $v3Colors[$idx % count($v3Colors)] }};"><i class="ti ti-book-2"></i></span>
+                            <span class="v3-ico-circle v3-ico-tone-{{ $v3Tones[$idx % count($v3Tones)] }}"><i class="ti ti-book-2"></i></span>
                             <div class="min-w-0 flex-fill">
                                 <div class="fw-semibold line-clamp-2">{{ $course->name }}</div>
                                 <div class="text-secondary small line-clamp-1">{{ $course->lecturer->name }}</div>
@@ -106,7 +106,7 @@
                 </div>
                 <div class="card-body">
                     <div class="d-flex align-items-start gap-3">
-                        <span class="v3-ico-sq text-white" style="background:var(--v3-amber);"><i class="ti ti-bolt"></i></span>
+                        <span class="v3-ico-sq v3-ico-tone-amber"><i class="ti ti-bolt"></i></span>
                         <div class="min-w-0 flex-fill">
                             <div class="fw-bold responsive-item-title">{{ $next['title'] }}</div>
                             <div class="text-secondary small responsive-item-title">{{ $next['subtitle'] }}</div>
@@ -129,7 +129,7 @@
                     @foreach ($pending->groupBy('course_id') as $courseAssignments)
                         @php($pendingCourse = $courseAssignments->first()->course)
                         <a href="{{ route('assignments.index', $pendingCourse) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
-                            <span class="v3-ico-sq text-white" style="background:var(--v3-blue);"><i class="ti ti-clipboard-list"></i></span>
+                            <span class="v3-ico-sq v3-ico-tone-blue"><i class="ti ti-clipboard-list"></i></span>
                             <div class="min-w-0 flex-fill">
                                 <div class="fw-semibold line-clamp-1">{{ $pendingCourse->name }}</div>
                                 <div class="text-secondary small">{{ $courseAssignments->count() }} tugas/kuis belum selesai</div>
@@ -169,7 +169,3 @@
     </div>
 </div>
 @endsection
-
-@push('styles')
-<style>.page-pretitle { text-transform: none; }</style>
-@endpush

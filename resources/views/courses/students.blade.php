@@ -14,8 +14,9 @@
                 <span class="h2 mb-0 fw-bold font-monospace" style="letter-spacing:.18em">{{ $course->join_code ?? '—' }}</span>
                 @if ($course->join_code)
                     <button type="button" class="btn btn-sm btn-icon bg-white text-primary border-0 shadow-sm" title="Salin kode gabung" aria-label="Salin kode gabung"
-                            onclick="navigator.clipboard.writeText('{{ $course->join_code }}').then(()=>{this.querySelector('i').className='ti ti-check'})">
-                        <i class="ti ti-copy"></i>
+                            onclick="window.lmsCopy(this, '{{ $course->join_code }}')">
+                        <span data-copy-idle><x-icon name="copy" /></span>
+                        <span data-copy-done class="d-none text-green"><x-icon name="check" /></span>
                     </button>
                 @endif
             </div>

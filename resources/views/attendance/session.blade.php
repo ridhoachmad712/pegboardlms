@@ -89,9 +89,10 @@
                                 <div class="text-secondary small mb-1">Kode absen (bila QR gagal dipindai)</div>
                                 <div class="d-flex align-items-center justify-content-center gap-2">
                                     <span class="display-6 fw-bold font-monospace" style="letter-spacing:.2em">{{ $token->code }}</span>
-                                    <button type="button" class="btn btn-icon btn-sm" title="Salin kode"
-                                            onclick="navigator.clipboard.writeText('{{ $token->code }}').then(()=>{this.querySelector('i').className='ti ti-check'})">
-                                        <i class="ti ti-copy"></i>
+                                    <button type="button" class="btn btn-icon btn-sm" title="Salin kode" aria-label="Salin kode"
+                                            onclick="window.lmsCopy(this, '{{ $token->code }}')">
+                                        <span data-copy-idle><x-icon name="copy" /></span>
+                                        <span data-copy-done class="d-none text-green"><x-icon name="check" /></span>
                                     </button>
                                 </div>
                                 <small class="text-secondary">Mahasiswa memasukkannya di menu Absensi kelas.</small>

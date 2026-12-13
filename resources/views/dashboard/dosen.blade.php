@@ -35,7 +35,7 @@
 @if (auth()->user()->isAdmin())
     <a href="{{ route('admin.lecturers.index') }}" class="card card-lift mb-3 text-reset text-decoration-none">
         <div class="card-body py-3 d-flex align-items-center gap-3">
-            <span class="v3-ico-sq text-white" style="background:var(--v3-blue);"><i class="ti ti-user-plus" aria-hidden="true"></i></span>
+            <span class="v3-ico-sq v3-ico-tone-blue"><i class="ti ti-user-plus" aria-hidden="true"></i></span>
             <div class="responsive-item-main">
                 <div class="fw-bold">Pendaftaran dosen</div>
                 <div class="text-secondary small">{{ $pendingLecturerCount }} akun menunggu aktivasi</div>
@@ -73,7 +73,6 @@
             </div>
         </div>
     @endif
-    <a href="{{ route('calendar') }}" class="btn"><i class="ti ti-calendar me-1"></i>Kalender</a>
 </div>
 
 {{-- v3 4-Column KPI Row --}}
@@ -95,6 +94,7 @@
 @php($shownAttendance = $needAttendance->take(6))
 @php($hiddenActions = $totalActions - $shownGrading->count() - $shownAttendance->count())
 @php($v3Colors = ['var(--v3-blue)', 'var(--v3-teal)', 'var(--v3-green)', 'var(--v3-coral)', 'var(--v3-amber)'])
+@php($v3Tones = ['blue', 'teal', 'green', 'coral', 'amber'])
 @php($avgMeetPct = $activeCourses->isNotEmpty() ? (int) round($activeCourses->avg(fn ($c) => min(100, $c->meetings_count / 16 * 100))) : 0)
 @php($gradedCoursesPct = $activeCourses->isNotEmpty() ? (int) round($activeCourses->where('ungraded_count', 0)->count() / $activeCourses->count() * 100) : 100)
 
@@ -126,10 +126,11 @@
                 <div class="list-group list-group-flush">
                     @foreach ($activeCourses as $idx => $course)
                         @php($barColor = $v3Colors[$idx % count($v3Colors)])
+                        @php($tileTone = $v3Tones[$idx % count($v3Tones)])
                         @php($pct = min(100, (int) round($course->meetings_count / 16 * 100)))
                         <div class="list-group-item py-3">
                             <div class="d-flex align-items-center gap-3">
-                                <span class="v3-ico-circle text-white" style="background:{{ $barColor }};"><i class="ti ti-book"></i></span>
+                                <span class="v3-ico-circle v3-ico-tone-{{ $tileTone }}"><i class="ti ti-book"></i></span>
                                 <div class="min-w-0 flex-fill">
                                     <a href="{{ route('courses.show', $course) }}" class="fw-semibold text-reset text-decoration-none line-clamp-1">
                                         {{ $course->name }}@if ($course->class_name) <span class="text-secondary fw-normal">· {{ $course->class_name }}</span>@endif
@@ -148,11 +149,11 @@
                                 <div class="d-none d-sm-flex gap-1 flex-shrink-0">
                                     <a href="{{ route('attendance.index', $course) }}" class="btn btn-sm btn-icon" title="Kehadiran" aria-label="Kehadiran"><i class="ti ti-qrcode"></i></a>
                                     <a href="{{ route('grades.index', $course) }}" class="btn btn-sm btn-icon" title="Penilaian" aria-label="Penilaian"><i class="ti ti-clipboard-check"></i></a>
-                                    <a href="{{ route('courses.show', $course) }}" class="btn btn-sm btn-primary">Kelola</a>
+                                    <a href="{{ route('courses.show', $course) }}" class="btn btn-sm">Kelola</a>
                                 </div>
                             </div>
                             <div class="d-flex gap-2 mt-2 d-sm-none">
-                                <a href="{{ route('courses.show', $course) }}" class="btn btn-sm btn-primary flex-fill">Kelola</a>
+                                <a href="{{ route('courses.show', $course) }}" class="btn btn-sm flex-fill">Kelola</a>
                                 <a href="{{ route('assignments.index', $course) }}" class="btn btn-sm btn-icon" aria-label="Tugas & Kuis"><i class="ti ti-checklist"></i></a>
                                 <a href="{{ route('attendance.index', $course) }}" class="btn btn-sm btn-icon" aria-label="Kehadiran"><i class="ti ti-qrcode"></i></a>
                                 <a href="{{ route('grades.index', $course) }}" class="btn btn-sm btn-icon" aria-label="Penilaian"><i class="ti ti-clipboard-check"></i></a>
@@ -211,7 +212,7 @@
                 <div class="list-group list-group-flush">
                     @foreach ($shownGrading as $a)
                         <a href="{{ route('assignments.show', $a) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
-                            <span class="v3-ico-sq text-white" style="background:var(--v3-amber);"><i class="ti ti-clipboard-check"></i></span>
+                            <span class="v3-ico-sq v3-ico-tone-amber"><i class="ti ti-clipboard-check"></i></span>
                             <div class="min-w-0 flex-fill">
                                 <div class="fw-semibold line-clamp-1">{{ $a->title }}</div>
                                 <div class="small text-secondary line-clamp-1">{{ $a->course->name }}@if ($a->course->class_name) ({{ $a->course->class_name }})@endif · {{ $a->isQuiz() ? 'Kuis' : 'Tugas' }}</div>
@@ -221,7 +222,7 @@
                     @endforeach
                     @foreach ($shownAttendance as $m)
                         <a href="{{ route('attendance.session', $m) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
-                            <span class="v3-ico-sq text-white" style="background:var(--v3-blue);"><i class="ti ti-qrcode"></i></span>
+                            <span class="v3-ico-sq v3-ico-tone-blue"><i class="ti ti-qrcode"></i></span>
                             <div class="min-w-0 flex-fill">
                                 <div class="fw-semibold line-clamp-1">P{{ $m->number }} — {{ $m->topic }}</div>
                                 <div class="small text-secondary line-clamp-1">{{ $m->course->name }}@if ($m->course->class_name) ({{ $m->course->class_name }})@endif · {{ $m->date->translatedFormat('d M Y') }}</div>
@@ -238,7 +239,3 @@
     </div>
 </div>
 @endsection
-
-@push('styles')
-<style>.page-pretitle { text-transform: none; }</style>
-@endpush

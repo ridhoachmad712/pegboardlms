@@ -101,25 +101,66 @@
 <script>
     const dist = @json($distribution);
     const att = @json($attendanceTrend);
-    const primary = getComputedStyle(document.documentElement).getPropertyValue('--tblr-primary').trim() || '#206bc4';
+
+    function chartTokens() {
+        var cs = getComputedStyle(document.documentElement);
+        return {
+            blue: cs.getPropertyValue('--v3-blue').trim() || '#305DDE',
+            green: cs.getPropertyValue('--v3-green').trim() || '#1BAF7A',
+            greenSoft: cs.getPropertyValue('--v3-green-soft').trim() || 'rgba(27,175,122,.12)',
+            ink: cs.getPropertyValue('--lms-ink-2').trim() || '#666666',
+            grid: cs.getPropertyValue('--lms-border').trim() || 'rgba(41,41,41,.10)'
+        };
+    }
 
     function clearSkeleton(id) {
         var s = document.querySelector('[data-skeleton-for="' + id + '"]');
         if (s) s.remove();
     }
 
-    new Chart(document.getElementById('chartDistribution'), {
+    var tk = chartTokens();
+    var distChart = new Chart(document.getElementById('chartDistribution'), {
         type: 'bar',
-        data: { labels: dist.labels, datasets: [{ label: 'Jumlah mahasiswa', data: dist.values, backgroundColor: primary }] },
-        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        data: { labels: dist.labels, datasets: [{ label: 'Jumlah mahasiswa', data: dist.values, backgroundColor: tk.blue, borderRadius: 6 }] },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: tk.ink }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { precision: 0, color: tk.ink }, grid: { color: tk.grid } }
+            }
+        }
     });
     clearSkeleton('chartDistribution');
 
-    new Chart(document.getElementById('chartAttendance'), {
+    var attChart = new Chart(document.getElementById('chartAttendance'), {
         type: 'line',
-        data: { labels: att.labels, datasets: [{ label: '% Hadir', data: att.values, borderColor: '#2fb344', backgroundColor: 'rgba(47,179,68,.1)', fill: true, tension: .3 }] },
-        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } }
+        data: { labels: att.labels, datasets: [{ label: '% Hadir', data: att.values, borderColor: tk.green, backgroundColor: tk.greenSoft, fill: true, tension: .3 }] },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: tk.ink }, grid: { display: false } },
+                y: { beginAtZero: true, max: 100, ticks: { color: tk.ink }, grid: { color: tk.grid } }
+            }
+        }
     });
     clearSkeleton('chartAttendance');
+
+    new MutationObserver(function () {
+        var next = chartTokens();
+        distChart.data.datasets[0].backgroundColor = next.blue;
+        distChart.options.scales.x.ticks.color = next.ink;
+        distChart.options.scales.y.ticks.color = next.ink;
+        distChart.options.scales.y.grid.color = next.grid;
+        distChart.update();
+
+        attChart.data.datasets[0].borderColor = next.green;
+        attChart.data.datasets[0].backgroundColor = next.greenSoft;
+        attChart.options.scales.x.ticks.color = next.ink;
+        attChart.options.scales.y.ticks.color = next.ink;
+        attChart.options.scales.y.grid.color = next.grid;
+        attChart.update();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
 </script>
 @endpush

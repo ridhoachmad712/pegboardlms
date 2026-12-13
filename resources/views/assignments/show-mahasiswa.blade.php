@@ -273,12 +273,3 @@
 @push('styles')
 <style>@media(max-width:575.98px){body.student-mobile-ui .page-header{display:none;}}</style>
 @endpush
-
-@push('styles')
-<style>
-.assignment-instructions{font-size:.95rem;line-height:1.65;overflow-wrap:anywhere;}
-@media (max-width:575.98px){
-    .student-submit-bar{position:sticky;z-index:20;bottom:calc(4.75rem + env(safe-area-inset-bottom));margin:1rem -.25rem -.25rem;padding:.65rem .25rem .25rem;background:linear-gradient(to bottom,transparent,var(--tblr-bg-surface) 20%);}
-}
-</style>
-@endpush

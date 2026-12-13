@@ -62,11 +62,13 @@
                     <input type="password" name="password" id="password"
                            class="form-control @error('password') is-invalid @enderror"
                            placeholder="Kata sandi" required style="padding-right:2.75rem">
-                    <a href="#" tabindex="-1" title="Tampilkan / sembunyikan kata sandi"
-                       class="position-absolute top-50 end-0 translate-middle-y me-2 link-secondary lh-1"
-                       onclick="var i=document.getElementById('password'),e=document.getElementById('pwd-eye');if(i.type==='password'){i.type='text';e.className='ti ti-eye-off fs-2';}else{i.type='password';e.className='ti ti-eye fs-2';}return false;">
-                        <i class="ti ti-eye fs-2" id="pwd-eye"></i>
-                    </a>
+                    <button type="button" title="Tampilkan / sembunyikan kata sandi"
+                       aria-label="Tampilkan kata sandi" aria-pressed="false"
+                       class="btn btn-link position-absolute top-50 end-0 translate-middle-y me-1 p-1 link-secondary lh-1"
+                       onclick="var i=document.getElementById('password'),s=this.querySelector('[data-eye-show]'),h=this.querySelector('[data-eye-hide]');var show=i.type==='password';i.type=show?'text':'password';s.classList.toggle('d-none',show);h.classList.toggle('d-none',!show);this.setAttribute('aria-pressed',show?'true':'false');this.setAttribute('aria-label',show?'Sembunyikan kata sandi':'Tampilkan kata sandi');">
+                        <span data-eye-show><x-icon name="eye" :size="18" /></span>
+                        <span data-eye-hide class="d-none"><x-icon name="eye-off" :size="18" /></span>
+                    </button>
                 </div>
             </div>
 

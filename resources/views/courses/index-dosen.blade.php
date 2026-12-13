@@ -16,6 +16,7 @@
 @section('content')
 @php($periodeLabel = $periode === 'all' ? 'Semua semester' : ($periode === 'active' ? $activeLabel : \App\Models\Semester::keyLabel($periode)))
 @php($v3Colors = ['var(--v3-blue)', 'var(--v3-teal)', 'var(--v3-green)', 'var(--v3-coral)', 'var(--v3-amber)'])
+@php($v3Tones = ['blue', 'teal', 'green', 'coral', 'amber'])
 
 <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
     <ul class="nav nav-pills gap-1 mobile-segmented">
@@ -70,12 +71,13 @@
     <div class="row g-3">
         @foreach ($courses as $idx => $course)
             @php($tileColor = $v3Colors[$idx % count($v3Colors)])
+            @php($tileTone = $v3Tones[$idx % count($v3Tones)])
             @php($pct = min(100, (int) round($course->meetings_count / 16 * 100)))
             <div class="col-12 col-md-6 col-xl-4">
                 <div class="card card-lift h-100 d-flex flex-column {{ $course->isCompleted() ? 'course-archived' : '' }}">
                     <div class="card-body flex-fill d-flex flex-column gap-3">
                         <div class="d-flex align-items-start gap-3">
-                            <span class="v3-ico-sq text-white" style="width:2.35rem;height:2.35rem;border-radius:10px;font-size:1.15rem;background:{{ $tileColor }};"><i class="ti ti-book"></i></span>
+                            <span class="v3-ico-sq v3-ico-tone-{{ $tileTone }}" style="width:2.35rem;height:2.35rem;border-radius:10px;font-size:1.15rem;"><i class="ti ti-book"></i></span>
                             <div class="min-w-0 flex-fill">
                                 <a href="{{ route('courses.show', $course) }}" class="fw-bold text-reset text-decoration-none line-clamp-2" style="font-size:1rem;">{{ $course->name }}</a>
                                 <div class="text-secondary small mt-1">
@@ -107,7 +109,7 @@
                             <div class="d-flex gap-1 ms-auto">
                                 <a href="{{ route('attendance.index', $course) }}" class="btn btn-sm btn-icon" title="Absensi" aria-label="Absensi"><i class="ti ti-qrcode"></i></a>
                                 <a href="{{ route('grades.index', $course) }}" class="btn btn-sm btn-icon" title="Penilaian" aria-label="Penilaian"><i class="ti ti-clipboard-check"></i></a>
-                                <a href="{{ route('courses.show', $course) }}" class="btn btn-sm btn-primary">Kelola</a>
+                                <a href="{{ route('courses.show', $course) }}" class="btn btn-sm">Kelola</a>
                             </div>
                         @endif
                     </div>

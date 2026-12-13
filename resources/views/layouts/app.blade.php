@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="{{ $themeColor }}">
+    <meta name="theme-color" content="{{ strtolower($themeColor) === '#206bc4' ? '#305DDE' : $themeColor }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
@@ -17,7 +17,6 @@
     <title>@hasSection('title')@yield('title') — @endif{{ $appName }}</title>
     <link rel="stylesheet" href="{{ asset('tabler/css/tabler.min.css') }}">
     <link rel="stylesheet" href="{{ asset('tabler/css/tabler-vendors.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('tabler/css/tabler-icons.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/lms.css') }}?v={{ filemtime(public_path('css/lms.css')) }}">
     @if (strtolower($themeColor) !== '#206bc4')
     <style>
@@ -151,10 +150,6 @@
                             </a>
                             <a href="{{ route('enrollments.join.show') }}" class="lms-topnav__link {{ request()->routeIs('enrollments.join*') ? 'active' : '' }}" @if (request()->routeIs('enrollments.join*')) aria-current="page" @endif>
                                 <x-icon name="key" :active="request()->routeIs('enrollments.join*')" /><span>Gabung Kelas</span>
-                            </a>
-                        @else
-                            <a href="{{ route('courses.create') }}" class="lms-topnav__link {{ request()->routeIs('courses.create') ? 'active' : '' }}" @if (request()->routeIs('courses.create')) aria-current="page" @endif>
-                                <x-icon name="plus" :active="request()->routeIs('courses.create')" /><span>Buat Kelas</span>
                             </a>
                         @endif
                         @if ($user->isAdmin())
