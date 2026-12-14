@@ -2,9 +2,141 @@ document.addEventListener('DOMContentLoaded', function () {
     var bs = window.bootstrap || (window.tabler && (window.tabler.bootstrap || window.tabler));
     if (!bs) return;
 
-    // Pintasan keyboard "/" atau Ctrl+K untuk fokus pencarian global di desktop
+    // Command Palette (Ctrl+K / "/") + pencarian live
+    var cmdModalEl = document.getElementById('command-palette-modal');
+    var cmdInput = document.getElementById('cmd-palette-input');
     var topSearch = document.getElementById('lms-topbar-search-input');
-    if (topSearch) {
+    if (cmdModalEl && cmdInput && bs.Modal) {
+        var cmdModal = new bs.Modal(cmdModalEl);
+        var cmdResults = document.getElementById('cmd-palette-results');
+        var cmdActions = document.getElementById('cmd-palette-actions');
+        var cmdAllLink = document.getElementById('cmd-palette-all-link');
+        var cmdTimer = null;
+        var selectedIdx = -1;
+
+        function visibleCmdItems() {
+            return Array.from(cmdModalEl.querySelectorAll('.cmd-palette-item')).filter(function (el) {
+                return el.offsetParent !== null;
+            });
+        }
+
+        function highlightCmd(idx) {
+            var items = visibleCmdItems();
+            items.forEach(function (el) { el.classList.remove('is-selected'); });
+            if (items.length === 0) { selectedIdx = -1; return; }
+            selectedIdx = (idx + items.length) % items.length;
+            items[selectedIdx].classList.add('is-selected');
+            items[selectedIdx].scrollIntoView({ block: 'nearest' });
+        }
+
+        function openPalette(prefill) {
+            if (prefill !== undefined) cmdInput.value = prefill;
+            cmdModal.show();
+        }
+
+        cmdModalEl.addEventListener('shown.bs.modal', function () {
+            cmdInput.focus();
+            cmdInput.select();
+            highlightCmd(0);
+        });
+
+        if (topSearch) {
+            topSearch.addEventListener('focus', function () {
+                topSearch.blur();
+                openPalette(topSearch.value);
+            });
+        }
+
+        document.addEventListener('keydown', function (e) {
+            var tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+            var isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable);
+            if ((e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !isTyping)) {
+                e.preventDefault();
+                openPalette();
+            }
+        });
+
+        var toggleThemeBtn = document.getElementById('cmd-palette-toggle-theme');
+        if (toggleThemeBtn) {
+            toggleThemeBtn.addEventListener('click', function () {
+                var cur = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-bs-theme', cur);
+                try { localStorage.setItem('lms-theme', cur); } catch (e) {}
+                cmdModal.hide();
+            });
+        }
+
+        cmdInput.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown') { e.preventDefault(); highlightCmd(selectedIdx + 1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); highlightCmd(selectedIdx - 1); }
+            else if (e.key === 'Enter') {
+                var items = visibleCmdItems();
+                if (selectedIdx >= 0 && items[selectedIdx]) {
+                    e.preventDefault();
+                    items[selectedIdx].click();
+                } else if (cmdAllLink) {
+                    e.preventDefault();
+                    window.location.href = cmdAllLink.href;
+                }
+            }
+        });
+
+        cmdInput.addEventListener('input', function () {
+            var q = cmdInput.value.trim();
+            if (cmdAllLink) {
+                var base = cmdInput.getAttribute('data-search-url') || '/search';
+                cmdAllLink.href = q ? (base + '?q=' + encodeURIComponent(q)) : base;
+            }
+            clearTimeout(cmdTimer);
+            if (!q) {
+                cmdResults.innerHTML = '';
+                cmdActions.classList.remove('d-none');
+                highlightCmd(0);
+                return;
+            }
+            cmdActions.classList.add('d-none');
+            cmdTimer = setTimeout(function () {
+                var url = (cmdInput.getAttribute('data-quick-url') || '/search/quick') + '?q=' + encodeURIComponent(q);
+                fetch(url, { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (d) {
+                        var list = (d && d.results) || [];
+                        cmdResults.innerHTML = '';
+                        if (list.length === 0) {
+                            var empty = document.createElement('div');
+                            empty.className = 'list-group-item text-secondary small py-3 text-center';
+                            empty.textContent = 'Tidak ada hasil langsung. Tekan Enter untuk pencarian lengkap.';
+                            cmdResults.appendChild(empty);
+                            selectedIdx = -1;
+                            return;
+                        }
+                        list.forEach(function (it) {
+                            var a = document.createElement('a');
+                            a.href = it.url;
+                            a.className = 'list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between gap-2 py-2 px-3';
+                            var left = document.createElement('div');
+                            left.className = 'min-w-0';
+                            var t = document.createElement('div');
+                            t.className = 'fw-semibold text-truncate';
+                            t.textContent = it.label;
+                            var m = document.createElement('div');
+                            m.className = 'small text-secondary text-truncate';
+                            m.textContent = it.meta;
+                            left.appendChild(t);
+                            left.appendChild(m);
+                            var b = document.createElement('span');
+                            b.className = 'badge bg-secondary-lt flex-shrink-0';
+                            b.textContent = it.badge;
+                            a.appendChild(left);
+                            a.appendChild(b);
+                            cmdResults.appendChild(a);
+                        });
+                        highlightCmd(0);
+                    })
+                    .catch(function () {});
+            }, 180);
+        });
+    } else if (topSearch) {
         document.addEventListener('keydown', function (e) {
             var tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
             var isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable);

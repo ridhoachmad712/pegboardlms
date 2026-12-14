@@ -72,7 +72,12 @@
     @else
     <div class="col-lg-5">
         <div class="card">
-            <div class="card-header"><h3 class="card-title">QR Absensi</h3></div>
+            <div class="card-header d-flex align-items-center gap-2">
+                <h3 class="card-title mb-0">QR Absensi</h3>
+                <span class="badge bg-green-lt ms-auto num" title="Kehadiran tercatat">
+                    <span data-live-hadir>{{ $attendances->where('status', 'hadir')->count() }}</span> / {{ $students->count() }} hadir
+                </span>
+            </div>
             <div class="card-body text-center">
                 @if ($token && $qr)
                     <div class="lms-qr-frame">
@@ -81,8 +86,7 @@
                     <div class="mt-3">
                         <span class="badge bg-green-lt">Aktif</span>
                         <div class="text-secondary small mt-1">Berlaku sampai {{ $token->expires_at->translatedFormat('H:i') }}
-                            (<span x-data="{ s: {{ max(0, (int) now()->diffInSeconds($token->expires_at, false)) }} }"
-                                   x-init="setInterval(()=>{ if(s>0)s--; $el.textContent = Math.floor(s/60)+':'+String(s%60).padStart(2,'0') }, 1000)">—</span>)
+                            (<span data-qr-countdown="{{ max(0, (int) now()->diffInSeconds($token->expires_at, false)) }}">—</span>)
                         </div>
                         @if ($token->code)
                             <div class="mt-3">
@@ -102,10 +106,15 @@
                             <input type="text" class="form-control form-control-sm" value="{{ route('attendance.attend', $token->token) }}" readonly onclick="this.select()">
                         </div>
                     </div>
-                    <form method="POST" action="{{ route('attendance.start', $meeting) }}" class="mt-3">
-                        @csrf
-                        <button class="btn btn-sm w-100"><i class="ti ti-refresh me-1"></i>Buat QR Baru</button>
-                    </form>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button type="button" class="btn btn-primary btn-sm flex-fill" id="btn-qr-projector">
+                            <i class="ti ti-external-link me-1"></i>Mode Proyektor
+                        </button>
+                        <form method="POST" action="{{ route('attendance.start', $meeting) }}" class="flex-fill">
+                            @csrf
+                            <button class="btn btn-sm w-100"><i class="ti ti-refresh me-1"></i>QR Baru</button>
+                        </form>
+                    </div>
                 @else
                     <x-empty-state icon="ti-qrcode" title="Belum ada sesi aktif" description="Mulai absensi untuk menampilkan QR yang dipindai mahasiswa." />
                     <form method="POST" action="{{ route('attendance.start', $meeting) }}">
@@ -118,29 +127,41 @@
     </div>
     @endif
 
-    {{-- Edit manual --}}
+    {{-- Edit manual 1-klik (H / I / S / A) + cari + isi massal --}}
     <div class="col-lg-7">
-        <form class="card" method="POST" action="{{ route('attendance.update', $meeting) }}" data-warn-unsaved>
+        <form class="card" method="POST" action="{{ route('attendance.update', $meeting) }}" id="attendance-manual-form" data-warn-unsaved>
             @csrf
-            <div class="card-header"><h3 class="card-title">Daftar Hadir ({{ $students->count() }})</h3>
-                <div class="card-actions"><button class="btn btn-sm btn-primary" data-loading="Menyimpan…">Simpan</button></div>
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                <h3 class="card-title mb-0">Daftar Hadir ({{ $students->count() }})</h3>
+                <div class="ms-md-auto d-flex flex-wrap align-items-center gap-1">
+                    <button type="button" class="btn btn-sm" id="btn-fill-hadir" title="Tandai semua yang masih kosong sebagai Hadir">Kosong → Hadir</button>
+                    <button type="button" class="btn btn-sm" id="btn-fill-alpa" title="Tandai semua yang masih kosong sebagai Alpa">Kosong → Alpa</button>
+                    <button class="btn btn-sm btn-primary" data-loading="Menyimpan…">Simpan</button>
+                </div>
             </div>
+            @if ($students->isNotEmpty())
+                <div class="card-body py-2 border-bottom d-flex flex-wrap align-items-center gap-2">
+                    <input type="search" class="form-control form-control-sm" style="max-width:220px" placeholder="Cari mahasiswa…" data-table-search="#tbl-attendance" aria-label="Cari mahasiswa">
+                    <div class="small text-secondary ms-auto">H = Hadir · I = Izin · S = Sakit · A = Alpa</div>
+                </div>
+            @endif
             <div class="table-responsive">
-                <table class="table table-vcenter card-table">
-                    <thead><tr><th>Mahasiswa</th><th>Metode</th><th style="width:160px">Status</th></tr></thead>
+                <table id="tbl-attendance" class="table table-vcenter card-table">
+                    <thead><tr><th>Mahasiswa</th><th>Metode</th><th class="text-end">Status (1-klik)</th></tr></thead>
                     <tbody>
                         @foreach ($students as $s)
                             @php($att = $attendances[$s->id] ?? null)
-                            <tr>
+                            <tr data-student-id="{{ $s->id }}">
                                 <td>{{ $s->name }}<div class="small text-secondary">{{ $s->nim_nip }}</div></td>
-                                <td>@if ($att)<span class="badge bg-{{ ['qr' => 'green', 'mandiri' => 'azure'][$att->method] ?? 'secondary' }}-lt">{{ ['qr' => 'QR', 'mandiri' => 'Mandiri', 'manual' => 'Manual'][$att->method] ?? strtoupper($att->method) }}</span>@else<span class="text-secondary">—</span>@endif</td>
-                                <td>
-                                    <select name="statuses[{{ $s->id }}]" class="form-select form-select-sm">
-                                        <option value="">—</option>
-                                        @foreach (['hadir'=>'Hadir','izin'=>'Izin','sakit'=>'Sakit','alpa'=>'Alpa'] as $val=>$lbl)
-                                            <option value="{{ $val }}" @selected($att && $att->status === $val)>{{ $lbl }}</option>
+                                <td data-method-cell>@if ($att)<span class="badge bg-{{ ['qr' => 'green', 'mandiri' => 'azure'][$att->method] ?? 'secondary' }}-lt">{{ ['qr' => 'QR', 'mandiri' => 'Mandiri', 'manual' => 'Manual'][$att->method] ?? strtoupper($att->method) }}</span>@else<span class="text-secondary">—</span>@endif</td>
+                                <td class="text-end">
+                                    <div class="att-seg" role="radiogroup" aria-label="Status {{ $s->name }}">
+                                        @foreach (['hadir' => 'H', 'izin' => 'I', 'sakit' => 'S', 'alpa' => 'A'] as $val => $abbr)
+                                            @php($inputId = "att-{$s->id}-{$val}")
+                                            <input type="radio" class="att-seg-input" id="{{ $inputId }}" name="statuses[{{ $s->id }}]" value="{{ $val }}" @checked($att && $att->status === $val)>
+                                            <label class="att-seg-label" for="{{ $inputId }}" title="{{ ucfirst($val) }}">{{ $abbr }}</label>
                                         @endforeach
-                                    </select>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
@@ -151,4 +172,117 @@
         </form>
     </div>
 </div>
+
+@if (! $meeting->isMandiri() && $token && $qr)
+    <div id="qr-projector-overlay" class="qr-projector-overlay d-none" role="dialog" aria-modal="true" aria-label="Mode Proyektor QR Absensi">
+        <button type="button" class="btn position-fixed" style="top:1rem;right:1rem;" id="btn-qr-projector-close">
+            <i class="ti ti-circle-x me-1"></i>Tutup (Esc)
+        </button>
+        <div class="text-secondary small fw-semibold text-uppercase mb-1">{{ $meeting->course->name }}</div>
+        <h2 class="h2 mb-3">Pertemuan {{ $meeting->number }} — {{ $meeting->topic }}</h2>
+        <div class="lms-qr-frame mb-3">
+            <img src="{{ $qr }}" alt="QR Absensi Proyektor">
+        </div>
+        @if ($token->code)
+            <div class="text-secondary small">Kode absen manual</div>
+            <div class="display-4 fw-bold font-monospace text-primary mb-2" style="letter-spacing:.22em">{{ $token->code }}</div>
+        @endif
+        <div class="d-flex flex-wrap align-items-center justify-content-center gap-3 mt-1">
+            <span class="badge bg-green-lt fs-4 px-3 py-2 num">
+                <span data-live-hadir>{{ $attendances->where('status', 'hadir')->count() }}</span> / {{ $students->count() }} sudah hadir
+            </span>
+            <span class="badge bg-blue-lt fs-4 px-3 py-2 num">
+                Berakhir dalam <span data-qr-countdown="{{ max(0, (int) now()->diffInSeconds($token->expires_at, false)) }}">—</span>
+            </span>
+        </div>
+    </div>
+@endif
+
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    // Hitung mundur QR di kartu utama & overlay proyektor
+    document.querySelectorAll('[data-qr-countdown]').forEach(function (el) {
+        var s = parseInt(el.getAttribute('data-qr-countdown'), 10) || 0;
+        function render() {
+            el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+            if (s > 0) s--;
+        }
+        render();
+        setInterval(render, 1000);
+    });
+
+    // Mode Proyektor (layar penuh + Esc untuk keluar)
+    var overlay = document.getElementById('qr-projector-overlay');
+    var openBtn = document.getElementById('btn-qr-projector');
+    var closeBtn = document.getElementById('btn-qr-projector-close');
+    if (overlay && openBtn && closeBtn) {
+        function closeOverlay() { overlay.classList.add('d-none'); }
+        openBtn.addEventListener('click', function () { overlay.classList.remove('d-none'); });
+        closeBtn.addEventListener('click', closeOverlay);
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !overlay.classList.contains('d-none')) closeOverlay();
+        });
+    }
+
+    // Tandai massal baris kosong -> Hadir / Alpa
+    function fillEmpty(targetVal) {
+        document.querySelectorAll('#tbl-attendance tbody tr[data-student-id]').forEach(function (tr) {
+            var checked = tr.querySelector('input[type="radio"]:checked');
+            if (checked) return;
+            var radio = tr.querySelector('input[type="radio"][value="' + targetVal + '"]');
+            if (radio) {
+                radio.checked = true;
+                radio.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+    }
+    var fillHadir = document.getElementById('btn-fill-hadir');
+    var fillAlpa = document.getElementById('btn-fill-alpa');
+    if (fillHadir) fillHadir.addEventListener('click', function () { fillEmpty('hadir'); });
+    if (fillAlpa) fillAlpa.addEventListener('click', function () { fillEmpty('alpa'); });
+
+    // Live polling kehadiran tiap 4 detik selama sesi masih terbuka
+    @if ($token)
+    var liveUrl = @json(route('attendance.live', $meeting));
+    var form = document.getElementById('attendance-manual-form');
+    var touchedUsers = {};
+    if (form) {
+        form.addEventListener('change', function (e) {
+            var m = (e.target.name || '').match(/^statuses\[(\d+)\]$/);
+            if (m) touchedUsers[m[1]] = true;
+        });
+    }
+    var methodBadges = {
+        qr: '<span class="badge bg-green-lt">QR</span>',
+        mandiri: '<span class="badge bg-azure-lt">Mandiri</span>',
+        manual: '<span class="badge bg-secondary-lt">Manual</span>'
+    };
+    setInterval(function () {
+        if (document.hidden) return;
+        fetch(liveUrl, { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                if (!d) return;
+                document.querySelectorAll('[data-live-hadir]').forEach(function (el) {
+                    el.textContent = d.hadir;
+                });
+                (d.records || []).forEach(function (rec) {
+                    var tr = document.querySelector('#tbl-attendance tr[data-student-id="' + rec.user_id + '"]');
+                    if (!tr) return;
+                    var mc = tr.querySelector('[data-method-cell]');
+                    if (mc && methodBadges[rec.method]) mc.innerHTML = methodBadges[rec.method];
+                    if (!touchedUsers[String(rec.user_id)]) {
+                        var radio = tr.querySelector('input[type="radio"][value="' + rec.status + '"]');
+                        if (radio) radio.checked = true;
+                    }
+                });
+            })
+            .catch(function () {});
+    }, 4000);
+    @endif
+})();
+</script>
+@endpush

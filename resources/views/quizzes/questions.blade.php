@@ -42,8 +42,12 @@
                                         <div class="small text-secondary mt-1"><i class="ti ti-sparkles me-1 text-primary"></i>Pedoman AI: {{ \Illuminate\Support\Str::limit($q->grading_guide, 100) }}</div>
                                     @endif
                                 </div>
-                                <div class="btn-list">
+                                <div class="btn-list flex-shrink-0">
                                     <button class="btn btn-sm" data-bs-toggle="modal" data-bs-target="#edit-q-{{ $q->id }}" title="Edit soal" aria-label="Edit soal"><i class="ti ti-edit"></i></button>
+                                    <form method="POST" action="{{ route('quizzes.questions.duplicate', $q) }}">
+                                        @csrf
+                                        <button class="btn btn-sm" title="Duplikat soal" aria-label="Duplikat soal"><i class="ti ti-copy"></i></button>
+                                    </form>
                                     <form method="POST" action="{{ route('quizzes.questions.destroy', $q) }}" data-confirm="Hapus soal ini?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-ghost-danger" title="Hapus soal" aria-label="Hapus soal"><i class="ti ti-trash"></i></button>
@@ -115,7 +119,7 @@
             <div class="card-header"><h3 class="card-title"><i class="ti ti-sparkles me-1 text-purple"></i>Generate Soal (AI)</h3></div>
             <div class="card-body">
                 @unless ($aiEnabled)
-                    <div class="alert alert-warning mb-2">Fitur AI nonaktif. Atur <code>ANTHROPIC_API_KEY</code> di <code>.env</code> untuk mengaktifkan.</div>
+                    <div class="alert alert-warning mb-2">Fitur AI nonaktif. Aktifkan provider &amp; API key di menu <strong>Admin → Integrasi AI</strong>.</div>
                 @endunless
                 <div class="row g-2">
                     <div class="col-4">

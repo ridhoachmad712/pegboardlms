@@ -149,9 +149,45 @@ class GradeCalculator
             $attendancePercent,
         );
 
+        $breakdown = [];
+        foreach ($components as $component) {
+            if ($component->isAttendance()) {
+                $breakdown[$component->id] = [
+                    'kind' => 'attendance',
+                    'percent' => $attendancePercent,
+                    'items' => [],
+                ];
+            } else {
+                $compAssignments = $assignmentsByComponent->get($component->id) ?? collect();
+                $items = $compAssignments->map(function (Assignment $a) use ($student, $studentSubs, $groupSubs) {
+                    $sub = $studentSubs->get($a->id) ?? ($groupSubs[$a->id][$student->id] ?? null);
+
+                    return [
+                        'id' => $a->id,
+                        'title' => $a->title,
+                        'type' => $a->type,
+                        'score' => $sub?->score,
+                        'max_score' => $a->max_score,
+                        'percent' => ($sub && ! is_null($sub->score) && $a->max_score > 0)
+                            ? round((float) $sub->score / $a->max_score * 100, 2)
+                            : null,
+                        'feedback' => $sub?->feedback,
+                        'url' => route('assignments.show', $a),
+                    ];
+                })->values()->all();
+
+                $breakdown[$component->id] = [
+                    'kind' => $items ? 'assignments' : 'manual',
+                    'percent' => null,
+                    'items' => $items,
+                ];
+            }
+        }
+
         return [
             'components' => $components,
             'row' => $row,
+            'breakdown' => $breakdown,
         ];
     }
 

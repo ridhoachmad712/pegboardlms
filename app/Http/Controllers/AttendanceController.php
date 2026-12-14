@@ -10,6 +10,7 @@ use App\Services\AttendanceService;
 use App\Support\Monitoring;
 use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\Writer\SvgWriter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -60,6 +61,35 @@ class AttendanceController extends Controller
         $attendances = $meeting->attendances()->get()->keyBy('user_id');
 
         return view('attendance.session', compact('meeting', 'token', 'qr', 'students', 'attendances'));
+    }
+
+    /** Status kehadiran real-time (untuk polling mode proyektor / live counter dosen). */
+    public function liveStatus(Request $request, Meeting $meeting): JsonResponse
+    {
+        $this->ensureCourseOwner($request, $meeting->course);
+
+        $total = $meeting->course->students()->count();
+        $records = $meeting->attendances()->get(['user_id', 'status', 'method']);
+        $counts = $records->countBy('status');
+        $token = $meeting->activeToken();
+
+        return response()->json([
+            'total' => $total,
+            'recorded' => $records->count(),
+            'hadir' => (int) ($counts['hadir'] ?? 0),
+            'izin' => (int) ($counts['izin'] ?? 0),
+            'sakit' => (int) ($counts['sakit'] ?? 0),
+            'alpa' => (int) ($counts['alpa'] ?? 0),
+            'records' => $records->map(fn ($a) => [
+                'user_id' => $a->user_id,
+                'status' => $a->status,
+                'method' => $a->method,
+            ])->values(),
+            'token' => $token ? [
+                'code' => $token->code,
+                'expires_in' => max(0, (int) now()->diffInSeconds($token->expires_at, false)),
+            ] : null,
+        ]);
     }
 
     /** Mulai sesi absensi. Tatap Muka → QR 15 menit; Mandiri → jendela swa-presensi (hari). */

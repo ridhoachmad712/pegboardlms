@@ -66,7 +66,11 @@ class AssignmentController extends Controller
         $meetings = $course->meetings()->get();
         $meetingId = $request->integer('meeting') ?: null;
 
-        return view('assignments.create', compact('course', 'type', 'components', 'meetings', 'meetingId'));
+        $preferredType = $type === Assignment::TYPE_KUIS ? 'kuis' : 'tugas';
+        $defaultComponentId = ($components->where('type', $preferredType)->firstWhere('weight', '>', 0)
+            ?? $components->firstWhere('type', $preferredType))?->id;
+
+        return view('assignments.create', compact('course', 'type', 'components', 'meetings', 'meetingId', 'defaultComponentId'));
     }
 
     public function store(Request $request, Course $course): RedirectResponse
@@ -74,6 +78,7 @@ class AssignmentController extends Controller
         $this->ensureCourseOwner($request, $course);
 
         $data = $this->validateData($request, $course);
+        $data['published'] = $request->has('published') ? $request->boolean('published') : true;
         $newPath = null;
 
         if (($data['type'] ?? null) === Assignment::TYPE_TUGAS && $request->hasFile('instruction_file')) {
@@ -84,6 +89,21 @@ class AssignmentController extends Controller
 
         try {
             $assignment = $course->assignments()->create($data);
+
+            if (($data['type'] ?? null) === Assignment::TYPE_TUGAS) {
+                $pos = 0;
+                foreach ((array) $request->input('rubric_criteria', []) as $row) {
+                    $name = trim((string) ($row['name'] ?? ''));
+                    $maxPts = (float) ($row['max_points'] ?? 0);
+                    if ($name !== '' && $maxPts > 0) {
+                        $assignment->rubricCriteria()->create([
+                            'name' => Str::limit($name, 255, ''),
+                            'max_points' => $maxPts,
+                            'position' => $pos++,
+                        ]);
+                    }
+                }
+            }
         } catch (\Throwable $exception) {
             if ($newPath) {
                 Storage::disk('local')->delete($newPath);
@@ -141,6 +161,7 @@ class AssignmentController extends Controller
         $this->ensureCourseOwner($request, $assignment->course);
 
         $data = $this->validateData($request, $assignment->course, $assignment);
+        $data['published'] = $request->has('published') ? $request->boolean('published') : $assignment->published;
         $oldPath = $assignment->instruction_file_path;
         $newPath = null;
         $shouldRemoveInstruction = ($data['type'] ?? null) !== Assignment::TYPE_TUGAS
@@ -356,6 +377,10 @@ class AssignmentController extends Controller
             'max_score' => ['required', 'integer', 'min:1', 'max:1000'],
             'grade_component_id' => ['nullable', 'integer', Rule::exists('grade_components', 'id')->where('course_id', $course->id)],
             'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:600'],
+            'published' => ['nullable', 'boolean'],
+            'rubric_criteria' => ['nullable', 'array', 'max:20'],
+            'rubric_criteria.*.name' => ['nullable', 'string', 'max:255'],
+            'rubric_criteria.*.max_points' => ['nullable', 'numeric', 'min:0.5', 'max:1000'],
         ];
 
         if ($request->input('type') === Assignment::TYPE_KUIS) {
@@ -390,7 +415,7 @@ class AssignmentController extends Controller
             'instruction_file.prohibited' => 'Lampiran instruksi hanya tersedia untuk tugas, bukan kuis.',
             'remove_instruction_file.prohibited' => 'Lampiran instruksi hanya tersedia untuk tugas, bukan kuis.',
         ]);
-        unset($data['instruction_file'], $data['remove_instruction_file']);
+        unset($data['instruction_file'], $data['remove_instruction_file'], $data['rubric_criteria']);
 
         if (($data['type'] ?? null) === Assignment::TYPE_KUIS) {
             $data['submission_mode'] = Assignment::SUBMISSION_FILE;

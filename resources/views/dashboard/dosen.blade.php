@@ -75,32 +75,65 @@
     @endif
 </div>
 
-{{-- v3 4-Column KPI Row --}}
+{{-- Strip metrik ringkas (1 kartu bersekat 1px) --}}
 @php($totalActions = $needGrading->count() + $needAttendance->count())
-@php($statCards = [
-    ['Kelas Aktif', $stats['active_courses'], 'ti-school', 'primary', route('courses.index', ['periode' => $periode]), $periodeLabel],
-    ['Mahasiswa', $stats['students'], 'ti-users', 'green', auth()->user()->isAdmin() ? route('admin.students.index') : route('courses.index'), 'Terdaftar aktif'],
-    ['Mata Kuliah', $stats['subjects'], 'ti-book', 'azure', route('courses.index', ['periode' => $periode]), 'Kode unik diampu'],
-    ['Tugas & Kuis', $stats['assignments'], 'ti-checklist', 'orange', null, $needGrading->count() > 0 ? $needGrading->count().' perlu dinilai' : 'Semua tertangani'],
-])
-<div class="row g-2 g-md-3 mb-3">
-    @foreach ($statCards as [$label, $value, $icon, $color, $url, $sub])
-        <div class="col-6 col-lg-3">@include('dashboard._stat-card')</div>
-    @endforeach
+<div class="card mb-3 overflow-hidden">
+    <div class="v3-summary-grid">
+        <a href="{{ route('courses.index', ['periode' => $periode]) }}" class="v3-summary-cell text-reset text-decoration-none">
+            <div class="v3-summary-cell__val">{{ $stats['active_courses'] }}</div>
+            <div class="v3-summary-cell__lbl">Kelas Aktif · {{ $periodeLabel }}</div>
+        </a>
+        <a href="{{ auth()->user()->isAdmin() ? route('admin.students.index') : route('courses.index') }}" class="v3-summary-cell text-reset text-decoration-none">
+            <div class="v3-summary-cell__val" style="color:var(--v3-green);">{{ $stats['students'] }}</div>
+            <div class="v3-summary-cell__lbl">Mahasiswa Aktif</div>
+        </a>
+        <a href="{{ route('courses.index', ['periode' => $periode]) }}" class="v3-summary-cell text-reset text-decoration-none">
+            <div class="v3-summary-cell__val" style="color:var(--v3-blue);">{{ $stats['subjects'] }}</div>
+            <div class="v3-summary-cell__lbl">Mata Kuliah Diampu</div>
+        </a>
+        <div class="v3-summary-cell">
+            <div class="v3-summary-cell__val" style="color:{{ $needGrading->count() > 0 ? 'var(--v3-amber)' : 'var(--lms-ink)' }};">{{ $stats['assignments'] }}</div>
+            <div class="v3-summary-cell__lbl">{{ $needGrading->count() > 0 ? $needGrading->count().' tugas perlu dinilai' : 'Semua tertangani' }}</div>
+        </div>
+    </div>
 </div>
 
-{{-- v3 2-Column Modular Insights --}}
+{{-- Fokus Hari Ini: jadwal mengajar hari ini + tombol QR langsung --}}
+@if ($todayMeetings->isNotEmpty())
+    <div class="card border-primary mb-3 overflow-hidden">
+        <div class="card-header d-flex align-items-center gap-2 py-2">
+            <span class="v3-ico-sq v3-ico-tone-blue" style="width:1.75rem;height:1.75rem;"><i class="ti ti-calendar-event"></i></span>
+            <h3 class="card-title mb-0">Jadwal Mengajar Hari Ini</h3>
+            <span class="badge bg-blue-lt rounded-pill ms-auto">{{ $todayMeetings->count() }} kelas</span>
+        </div>
+        <div class="list-group list-group-flush">
+            @foreach ($todayMeetings as $tm)
+                <div class="list-group-item py-2 d-flex flex-wrap align-items-center gap-2">
+                    <span class="v3-meet-num">P{{ $tm->number }}</span>
+                    <div class="min-w-0 flex-fill">
+                        <div class="fw-bold line-clamp-1">{{ $tm->course->name }}@if ($tm->course->class_name) · {{ $tm->course->class_name }}@endif</div>
+                        <div class="small text-secondary line-clamp-1">{{ $tm->topic }}@if ($tm->location) · {{ $tm->location }}@endif</div>
+                    </div>
+                    <div class="btn-list flex-shrink-0">
+                        <a href="{{ route('courses.show', $tm->course) }}" class="btn btn-sm">Materi</a>
+                        <a href="{{ route('attendance.session', $tm) }}" class="btn btn-sm btn-primary"><i class="ti ti-qrcode me-1"></i>Buka QR</a>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+@endif
+
+{{-- Command Center 2 Kolom: Progres Kelas + Antrean Penilaian & Tindakan --}}
 @php($shownGrading = $needGrading->take(6))
 @php($shownAttendance = $needAttendance->take(6))
 @php($hiddenActions = $totalActions - $shownGrading->count() - $shownAttendance->count())
 @php($v3Colors = ['var(--v3-blue)', 'var(--v3-teal)', 'var(--v3-green)', 'var(--v3-coral)', 'var(--v3-amber)'])
 @php($v3Tones = ['blue', 'teal', 'green', 'coral', 'amber'])
-@php($avgMeetPct = $activeCourses->isNotEmpty() ? (int) round($activeCourses->avg(fn ($c) => min(100, $c->meetings_count / 16 * 100))) : 0)
-@php($gradedCoursesPct = $activeCourses->isNotEmpty() ? (int) round($activeCourses->where('ungraded_count', 0)->count() / $activeCourses->count() * 100) : 100)
 
 <div class="row g-3 align-items-start">
-    {{-- Kolom Kiri: Progres Kelas + Ringkasan Donut --}}
-    <div class="col-12 col-lg-7 d-flex flex-column gap-3">
+    {{-- Kolom Kiri: Progres Kelas --}}
+    <div class="col-12 col-lg-7">
         <div class="card">
             <div class="card-header d-flex align-items-center">
                 <h3 class="card-title mb-0">Progres Kelas <span class="text-secondary fw-normal small">· {{ $periodeLabel }}</span></h3>
@@ -163,44 +196,13 @@
                 </div>
             @endif
         </div>
-
-        @if ($activeCourses->isNotEmpty())
-        <div class="card">
-            <div class="card-header"><h3 class="card-title mb-0">Ringkasan Akademik</h3></div>
-            <div class="card-body">
-                <div class="row text-center g-3">
-                    <div class="col-4">
-                        <div class="v3-ring" style="background:conic-gradient(var(--v3-teal) 0 {{ round($avgMeetPct * 3.6) }}deg, var(--v3-track) {{ round($avgMeetPct * 3.6) }}deg 360deg);">
-                            <div class="v3-ring__inner">{{ $avgMeetPct }}%</div>
-                        </div>
-                        <div class="small fw-semibold mt-2">Pertemuan</div>
-                        <div class="text-secondary" style="font-size:.72rem;">Rata-rata /16</div>
-                    </div>
-                    <div class="col-4">
-                        <div class="v3-ring" style="background:conic-gradient(var(--v3-blue) 0 {{ round($gradedCoursesPct * 3.6) }}deg, var(--v3-track) {{ round($gradedCoursesPct * 3.6) }}deg 360deg);">
-                            <div class="v3-ring__inner">{{ $gradedCoursesPct }}%</div>
-                        </div>
-                        <div class="small fw-semibold mt-2">Penilaian</div>
-                        <div class="text-secondary" style="font-size:.72rem;">Kelas tuntas</div>
-                    </div>
-                    <div class="col-4">
-                        <div class="v3-ring" style="background:conic-gradient(var(--v3-green) 0 360deg);">
-                            <div class="v3-ring__inner">{{ $stats['active_courses'] }}</div>
-                        </div>
-                        <div class="small fw-semibold mt-2">Kelas Aktif</div>
-                        <div class="text-secondary" style="font-size:.72rem;">{{ $stats['students'] }} mahasiswa</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        @endif
     </div>
 
-    {{-- Kolom Kanan: Perlu Tindakan --}}
+    {{-- Kolom Kanan: Antrean Penilaian & Sesi Tertunda --}}
     <div class="col-12 col-lg-5">
         <div class="card">
             <div class="card-header d-flex align-items-center">
-                <h3 class="card-title mb-0">Perlu Tindakan @if ($totalActions > 0)<i class="ti ti-alert-triangle ms-1" style="color:var(--v3-amber);"></i>@endif</h3>
+                <h3 class="card-title mb-0">Antrean Penilaian &amp; Tindakan @if ($totalActions > 0)<i class="ti ti-alert-triangle ms-1" style="color:var(--v3-amber);"></i>@endif</h3>
                 @if ($totalActions > 0)<span class="badge bg-orange-lt rounded-pill ms-auto">{{ $totalActions }}</span>@endif
             </div>
             @if ($totalActions === 0)
@@ -211,24 +213,26 @@
             @else
                 <div class="list-group list-group-flush">
                     @foreach ($shownGrading as $a)
-                        <a href="{{ route('assignments.show', $a) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
+                        <div class="list-group-item d-flex align-items-center gap-3 py-3">
                             <span class="v3-ico-sq v3-ico-tone-amber"><i class="ti ti-clipboard-check"></i></span>
-                            <div class="min-w-0 flex-fill">
+                            <a href="{{ route('assignments.show', $a) }}" class="min-w-0 flex-fill text-reset text-decoration-none">
                                 <div class="fw-semibold line-clamp-1">{{ $a->title }}</div>
-                                <div class="small text-secondary line-clamp-1">{{ $a->course->name }}@if ($a->course->class_name) ({{ $a->course->class_name }})@endif · {{ $a->isQuiz() ? 'Kuis' : 'Tugas' }}</div>
-                            </div>
-                            <span class="small fw-semibold flex-shrink-0" style="color:var(--v3-coral);">{{ $a->ungraded_count }} dinilai</span>
-                        </a>
+                                <div class="small text-secondary line-clamp-1">{{ $a->course->name }}@if ($a->course->class_name) ({{ $a->course->class_name }})@endif · {{ $a->ungraded_count }} belum dinilai</div>
+                            </a>
+                            <a href="{{ $a->isQuiz() ? route('assignments.show', $a) : route('grading.show', $a) }}" class="btn btn-sm btn-primary flex-shrink-0">
+                                {{ $a->isQuiz() ? 'Periksa' : 'Nilai' }}
+                            </a>
+                        </div>
                     @endforeach
                     @foreach ($shownAttendance as $m)
-                        <a href="{{ route('attendance.session', $m) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
+                        <div class="list-group-item d-flex align-items-center gap-3 py-3">
                             <span class="v3-ico-sq v3-ico-tone-blue"><i class="ti ti-qrcode"></i></span>
-                            <div class="min-w-0 flex-fill">
+                            <a href="{{ route('attendance.session', $m) }}" class="min-w-0 flex-fill text-reset text-decoration-none">
                                 <div class="fw-semibold line-clamp-1">P{{ $m->number }} — {{ $m->topic }}</div>
                                 <div class="small text-secondary line-clamp-1">{{ $m->course->name }}@if ($m->course->class_name) ({{ $m->course->class_name }})@endif · {{ $m->date->translatedFormat('d M Y') }}</div>
-                            </div>
-                            <span class="small fw-semibold flex-shrink-0" style="color:var(--v3-blue);">QR →</span>
-                        </a>
+                            </a>
+                            <a href="{{ route('attendance.session', $m) }}" class="btn btn-sm flex-shrink-0">QR</a>
+                        </div>
                     @endforeach
                     @if ($hiddenActions > 0)
                         <div class="list-group-item text-secondary small text-center">+{{ $hiddenActions }} tindakan lainnya</div>

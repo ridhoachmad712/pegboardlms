@@ -418,6 +418,62 @@
     </div>
 </div>
 
+{{-- Command Palette Global (Ctrl+K / '/') --}}
+<div class="modal modal-blur fade" id="command-palette-modal" tabindex="-1" aria-label="Command Palette">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content overflow-hidden">
+            <div class="modal-header py-2 px-3 border-bottom">
+                <i class="ti ti-search text-secondary me-2"></i>
+                <input type="search" id="cmd-palette-input" class="form-control border-0 shadow-none bg-transparent px-0"
+                       placeholder="Cari kelas, tugas, materi, atau pilih aksi cepat…"
+                       data-quick-url="{{ route('search.quick') }}"
+                       data-search-url="{{ route('search') }}"
+                       autocomplete="off">
+                <kbd class="ms-2 small text-secondary d-none d-sm-inline">Esc</kbd>
+            </div>
+            <div class="modal-body p-0" style="max-height:360px;overflow-y:auto;">
+                <div id="cmd-palette-results" class="list-group list-group-flush"></div>
+                <div id="cmd-palette-actions" class="list-group list-group-flush">
+                    <div class="list-group-item py-1 px-3 small text-secondary fw-semibold bg-body-tertiary">Aksi Cepat</div>
+                    <a href="{{ route('courses.index') }}" class="list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between py-2 px-3">
+                        <span><i class="ti ti-book me-2 text-primary"></i>Buka Kelas Saya</span><span class="small text-secondary">Navigasi</span>
+                    </a>
+                    <a href="{{ route('calendar') }}" class="list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between py-2 px-3">
+                        <span><i class="ti ti-calendar me-2 text-primary"></i>Buka Kalender Jadwal</span><span class="small text-secondary">Navigasi</span>
+                    </a>
+                    @if ($user?->isDosen())
+                        <a href="{{ route('courses.create') }}" class="list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between py-2 px-3">
+                            <span><i class="ti ti-plus me-2 text-primary"></i>Buat Kelas Baru</span><span class="small text-secondary">Aksi</span>
+                        </a>
+                    @elseif ($user?->isMahasiswa())
+                        <a href="{{ route('activities.index') }}" class="list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between py-2 px-3">
+                            <span><i class="ti ti-checklist me-2 text-primary"></i>Pusat Aktivitas &amp; Tugas</span><span class="small text-secondary">Navigasi</span>
+                        </a>
+                        <a href="{{ route('enrollments.join.show') }}" class="list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between py-2 px-3">
+                            <span><i class="ti ti-key me-2 text-primary"></i>Gabung Kelas</span><span class="small text-secondary">Aksi</span>
+                        </a>
+                    @endif
+                    @if ($user?->isAdmin())
+                        <a href="{{ route('admin.dashboard') }}" class="list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between py-2 px-3">
+                            <span><i class="ti ti-shield-check me-2 text-primary"></i>Panel Admin</span><span class="small text-secondary">Admin</span>
+                        </a>
+                        <a href="{{ route('admin.ai.edit') }}" class="list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between py-2 px-3">
+                            <span><i class="ti ti-sparkles me-2 text-primary"></i>Pengaturan Integrasi AI</span><span class="small text-secondary">Admin</span>
+                        </a>
+                    @endif
+                    <button type="button" id="cmd-palette-toggle-theme" class="list-group-item list-group-item-action cmd-palette-item d-flex align-items-center justify-content-between py-2 px-3">
+                        <span><i class="ti ti-moon me-2 text-primary"></i>Ganti Tema (Terang / Gelap)</span><span class="small text-secondary">Preferensi</span>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer py-2 px-3 small text-secondary justify-content-between">
+                <span><kbd>↑</kbd><kbd>↓</kbd> pilih · <kbd>Enter</kbd> buka</span>
+                <a href="{{ route('search') }}" id="cmd-palette-all-link" class="text-primary text-decoration-none">Pencarian lengkap →</a>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="{{ asset('tabler/js/tabler.min.js') }}" defer></script>
 <script src="{{ asset('js/alpine.min.js') }}" defer></script>
 <script src="{{ asset('js/lms.js') }}?v={{ filemtime(public_path('js/lms.js')) }}" defer></script>

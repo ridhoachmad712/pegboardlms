@@ -6,15 +6,17 @@
 
 @section('content')
 <div class="row justify-content-center">
-    <div class="col-lg-8">
-        <form class="card" method="POST" enctype="multipart/form-data" data-warn-unsaved action="{{ route('assignments.update', $assignment) }}">
+    <div class="col-xl-11">
+        <form method="POST" enctype="multipart/form-data" data-warn-unsaved action="{{ route('assignments.update', $assignment) }}">
             @csrf @method('PUT')
-            <div class="card-body">
-                @include('assignments._form-fields')
-            </div>
-            <div class="card-footer text-end">
-                <a href="{{ route('assignments.show', $assignment) }}" class="btn btn-link">Batal</a>
-                <button class="btn btn-primary"><i class="ti ti-check me-1"></i>Simpan Perubahan</button>
+            @include('assignments._form-fields', ['isCreate' => false])
+            <div class="card mt-3">
+                <div class="card-body d-flex flex-wrap align-items-center justify-content-end gap-2 mobile-action-stack">
+                    <a href="{{ route('assignments.show', $assignment) }}" class="btn btn-link me-sm-auto">Batal</a>
+                    <button type="submit" class="btn btn-primary" data-loading="Menyimpan…">
+                        <i class="ti ti-check me-1"></i>Simpan Perubahan
+                    </button>
+                </div>
             </div>
         </form>
     </div>

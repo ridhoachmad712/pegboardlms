@@ -700,6 +700,149 @@ a.v3-kpi:hover { box-shadow: var(--lms-shadow-md); border-color: var(--lms-borde
     border-color: color-mix(in srgb, var(--v3-blue) 30%, transparent);
     color: var(--v3-blue);
 }
+
+/* Gelombang 1-4 UX Architecture Utilities */
+.qr-projector-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    background: var(--lms-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    text-align: center;
+}
+.qr-projector-overlay .lms-qr-frame {
+    padding: 1.25rem;
+    border-radius: 22px;
+}
+.qr-projector-overlay .lms-qr-frame img {
+    width: min(52vh, 380px);
+    height: auto;
+    max-width: 100%;
+}
+
+.att-seg {
+    display: inline-flex;
+    border: 1px solid var(--lms-border-strong);
+    border-radius: 9px;
+    background: var(--lms-surface-subtle);
+    padding: 2px;
+    gap: 2px;
+}
+.att-seg-input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.att-seg-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    height: 1.75rem;
+    padding: 0 0.45rem;
+    border-radius: 7px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--lms-ink-2);
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+.att-seg-label:hover { color: var(--lms-ink); background: var(--lms-surface); }
+.att-seg-input[value="hadir"]:checked + .att-seg-label { background: var(--v3-green); color: #fff; }
+.att-seg-input[value="izin"]:checked + .att-seg-label { background: var(--v3-azure); color: #fff; }
+.att-seg-input[value="sakit"]:checked + .att-seg-label { background: var(--v3-amber); color: #fff; }
+.att-seg-input[value="alpa"]:checked + .att-seg-label { background: var(--v3-coral); color: #fff; }
+
+.lms-chapter-list {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 7rem);
+    overflow-y: auto;
+}
+.lms-chapter-item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    border: 0;
+    border-bottom: 1px solid var(--lms-border);
+    background: transparent;
+    color: var(--lms-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+.lms-chapter-item:last-child { border-bottom: 0; }
+.lms-chapter-item:hover { background: var(--lms-surface-subtle); }
+.lms-chapter-item.active {
+    background: var(--v3-blue-soft);
+    color: var(--v3-blue);
+}
+.lms-chapter-item.active .v3-meet-num {
+    background: var(--v3-blue);
+    border-color: var(--v3-blue);
+    color: #fff;
+}
+
+.lms-dropzone {
+    position: relative;
+    border: 1.5px dashed var(--lms-border-strong);
+    border-radius: var(--lms-radius);
+    background: var(--lms-surface-subtle);
+    padding: 1.15rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.lms-dropzone:hover,
+.lms-dropzone.is-dragover {
+    border-color: var(--v3-blue);
+    background: var(--v3-blue-soft);
+}
+.lms-dropzone-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.quiz-map-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.4rem;
+}
+.quiz-map-btn {
+    display: grid;
+    place-items: center;
+    height: 2.2rem;
+    border-radius: 8px;
+    border: 1px solid var(--lms-border-strong);
+    background: var(--lms-surface);
+    color: var(--lms-ink-2);
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.12s ease;
+}
+.quiz-map-btn:hover { border-color: var(--v3-blue); }
+.quiz-map-btn.is-answered { background: var(--v3-green-soft); border-color: color-mix(in srgb, var(--v3-green) 35%, transparent); color: var(--v3-green); }
+.quiz-map-btn.is-flagged { background: var(--v3-amber-soft); border-color: color-mix(in srgb, var(--v3-amber) 45%, transparent); color: #b78516; }
+[data-bs-theme="dark"] .quiz-map-btn.is-flagged { color: var(--v3-amber); }
+.quiz-map-btn.is-current { box-shadow: 0 0 0 2px var(--v3-blue); }
+
+.cmd-palette-item.is-selected {
+    background: var(--v3-blue-soft) !important;
+    color: var(--v3-blue) !important;
+}
 .v3-underline-tab {
     display: inline-flex;
     align-items: center;

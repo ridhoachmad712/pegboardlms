@@ -27,6 +27,7 @@ class GradeController extends Controller
                 'course' => $course,
                 'components' => $data['components'],
                 'row' => $data['row'],
+                'breakdown' => $data['breakdown'],
             ]);
         }
 

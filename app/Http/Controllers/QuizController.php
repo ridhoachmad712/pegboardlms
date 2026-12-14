@@ -126,6 +126,23 @@ class QuizController extends Controller
         return back()->with('status', 'Soal diperbarui.');
     }
 
+    public function duplicateQuestion(Request $request, QuizQuestion $question): RedirectResponse
+    {
+        $this->ensureCourseOwner($request, $question->assignment->course);
+        abort_unless($question->assignment->isInternalQuiz(), 404);
+
+        $question->assignment->questions()->create([
+            'question' => $question->question,
+            'type' => $question->type,
+            'options' => $question->options,
+            'correct_answer' => $question->correct_answer,
+            'grading_guide' => $question->grading_guide,
+            'points' => $question->points,
+        ]);
+
+        return back()->with('status', 'Soal berhasil diduplikat.');
+    }
+
     public function destroyQuestion(Request $request, QuizQuestion $question): RedirectResponse
     {
         $this->ensureCourseOwner($request, $question->assignment->course);

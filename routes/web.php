@@ -90,6 +90,7 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
     // Kalender jadwal & pencarian global
     Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar');
     Route::get('/search', [SearchController::class, 'index'])->name('search');
+    Route::get('/search/quick', [SearchController::class, 'quick'])->name('search.quick');
 
     // Profil & kata sandi
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -224,6 +225,7 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
         Route::post('/assignments/{assignment}/questions/import', [QuizController::class, 'importQuestions'])->name('quizzes.questions.import');
         Route::post('/assignments/{assignment}/questions', [QuizController::class, 'storeQuestion'])->name('quizzes.questions.store');
         Route::put('/quiz-questions/{question}', [QuizController::class, 'updateQuestion'])->name('quizzes.questions.update');
+        Route::post('/quiz-questions/{question}/duplicate', [QuizController::class, 'duplicateQuestion'])->name('quizzes.questions.duplicate');
         Route::delete('/quiz-questions/{question}', [QuizController::class, 'destroyQuestion'])->name('quizzes.questions.destroy');
         Route::post('/submissions/{submission}/grade-essays', [QuizController::class, 'gradeEssays'])->name('quizzes.gradeEssays');
         Route::post('/assignments/{assignment}/external-scores', [QuizController::class, 'saveExternalScores'])->name('quizzes.externalScores');
@@ -291,6 +293,7 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
 
         // Absensi — sesi & edit manual
         Route::get('/meetings/{meeting}/attendance', [AttendanceController::class, 'session'])->name('attendance.session');
+        Route::get('/meetings/{meeting}/attendance/live', [AttendanceController::class, 'liveStatus'])->name('attendance.live');
         Route::post('/meetings/{meeting}/attendance/start', [AttendanceController::class, 'start'])->name('attendance.start');
         Route::post('/meetings/{meeting}/attendance/close', [AttendanceController::class, 'close'])->name('attendance.close');
         Route::post('/meetings/{meeting}/attendance', [AttendanceController::class, 'updateStatus'])->name('attendance.update');

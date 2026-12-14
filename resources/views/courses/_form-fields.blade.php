@@ -1,6 +1,6 @@
 <div class="row">
     <div class="col-md-8 mb-3">
-        <label class="form-label required">Nama Kelas</label>
+        <label class="form-label required">Nama Mata Kuliah</label>
         <input type="text" name="name" class="form-control @error('name') is-invalid @enderror"
                value="{{ old('name', $course->name ?? '') }}" placeholder="Manajemen Keuangan" required>
         @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -12,10 +12,10 @@
         @error('code')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
     <div class="col-12 mb-3">
-        <label class="form-label">Nama Kelas</label>
+        <label class="form-label">Kelas / Rombel <span class="text-secondary">(opsional)</span></label>
         <input type="text" name="class_name" class="form-control @error('class_name') is-invalid @enderror"
                value="{{ old('class_name', $course->class_name ?? '') }}" placeholder="Kelas A / Reguler Pagi">
-        <small class="form-hint">Opsional — untuk membedakan beberapa kelas pada mata kuliah yang sama.</small>
+        <small class="form-hint">Untuk membedakan beberapa kelas paralel pada mata kuliah yang sama.</small>
         @error('class_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-6 mb-3">

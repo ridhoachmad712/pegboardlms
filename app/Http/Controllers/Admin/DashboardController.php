@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Course;
+use App\Models\Setting;
 use App\Models\User;
+use App\Services\AiService;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -18,6 +20,13 @@ class DashboardController extends Controller
         $courseCount = Course::where('status', Course::STATUS_ACTIVE)->count();
         $pendingLecturers = (clone $lecturers)->whereNull('lecturer_activated_at')->oldest()->oldest('id')->limit(5)->get();
 
-        return view('admin.dashboard', compact('pendingCount', 'activeCount', 'studentCount', 'courseCount', 'pendingLecturers'));
+        $aiConfigured = app(AiService::class)->isConfigured();
+        $provider = Setting::get('ai_provider', 'gemini');
+        $aiProviderLabel = ['gemini' => 'Gemini', 'openai' => 'OpenAI', 'anthropic' => 'Claude'][$provider] ?? ucfirst($provider);
+
+        return view('admin.dashboard', compact(
+            'pendingCount', 'activeCount', 'studentCount', 'courseCount', 'pendingLecturers',
+            'aiConfigured', 'aiProviderLabel'
+        ));
     }
 }

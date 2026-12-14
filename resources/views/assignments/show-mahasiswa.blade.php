@@ -198,7 +198,34 @@
                     @endif
 
                     <form method="POST" action="{{ route('submissions.store', $assignment) }}" enctype="multipart/form-data" data-warn-unsaved data-autosave="assignment-{{ $assignment->id }}"
-                          x-data="{ fileNames: [] }" @if($submission) data-confirm="Perbarui pengumpulan ini? Berkas baru akan mengganti seluruh berkas yang sudah dikirim." @endif>
+                          x-data="{
+                              filesInfo: [],
+                              drag: false,
+                              pick(fileList) {
+                                  var arr = Array.from(fileList || []);
+                                  if (arr.length > 2) {
+                                      this.$refs.fileInput.value = '';
+                                      this.filesInfo = [];
+                                      alert('Maksimal dua berkas.');
+                                      return;
+                                  }
+                                  var oversize = arr.find(f => f.size > 20 * 1024 * 1024);
+                                  if (oversize) {
+                                      this.$refs.fileInput.value = '';
+                                      this.filesInfo = [];
+                                      alert('Ukuran berkas ' + oversize.name + ' melebihi batas 20 MB.');
+                                      return;
+                                  }
+                                  this.filesInfo = arr.map(f => ({
+                                      name: f.name,
+                                      size: f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'
+                                  }));
+                              },
+                              clearFiles() {
+                                  if (this.$refs.fileInput) this.$refs.fileInput.value = '';
+                                  this.filesInfo = [];
+                              }
+                          }" @if($submission) data-confirm="Perbarui pengumpulan ini? Berkas baru akan mengganti seluruh berkas yang sudah dikirim." @endif>
                         @csrf
 
                         @if ($assignment->allowsText())
@@ -228,18 +255,34 @@
                                         @endforeach
                                     </div>
                                 @endif
-                                <input type="file" name="files[]" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png,.zip"
-                                       class="form-control @error('files') is-invalid @enderror @error('files.*') is-invalid @enderror"
-                                       @change="fileNames = Array.from($event.target.files).slice(0, 2).map(file => file.name); if ($event.target.files.length > 2) { $event.target.value = ''; fileNames = []; alert('Maksimal dua berkas.'); }"
-                                       @if ($mode === 'file' && ! $submission?->hasFiles()) required @endif>
-                                @error('files')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                @error('files.*')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                <div x-show="fileNames.length" x-cloak class="bg-blue-lt rounded p-2 mt-2">
-                                    <template x-for="(name, index) in fileNames" :key="name">
-                                        <div class="d-flex align-items-center gap-2"><i class="ti ti-file-check text-blue"></i><span class="small fw-bold text-truncate" x-text="'Berkas ' + (index + 1) + ': ' + name"></span></div>
+                                <div class="lms-dropzone" :class="{ 'is-dragover': drag }" @dragover.prevent="drag = true" @dragleave.prevent="drag = false" @drop.prevent="drag = false">
+                                    <input type="file" name="files[]" multiple x-ref="fileInput"
+                                           accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png,.zip"
+                                           class="lms-dropzone-input @error('files') is-invalid @enderror @error('files.*') is-invalid @enderror"
+                                           @change="pick($event.target.files)"
+                                           @if ($mode === 'file' && ! $submission?->hasFiles()) required @endif>
+                                    <i class="ti ti-upload text-primary mb-1" style="font-size:1.5rem;"></i>
+                                    <div class="fw-semibold small">Ketuk atau seret hingga 2 berkas ke sini</div>
+                                    <div class="text-secondary" style="font-size:.74rem;">PDF, Word, PPT, Excel, CSV, TXT, JPG/PNG, ZIP · Maks 20 MB/berkas</div>
+                                </div>
+                                @error('files')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                @error('files.*')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                <div x-show="filesInfo.length" x-cloak class="bg-blue-lt rounded-3 p-2 mt-2">
+                                    <div class="d-flex align-items-center justify-content-between mb-1">
+                                        <span class="small fw-semibold">Berkas siap dikirim:</span>
+                                        <button type="button" class="btn btn-sm btn-link p-0" @click="clearFiles()">Hapus pilihan</button>
+                                    </div>
+                                    <template x-for="(item, index) in filesInfo" :key="item.name + index">
+                                        <div class="d-flex align-items-center gap-2 small">
+                                            <i class="ti ti-file-check text-blue flex-shrink-0"></i>
+                                            <span class="fw-bold text-truncate flex-fill" x-text="(index + 1) + '. ' + item.name"></span>
+                                            <span class="text-secondary flex-shrink-0 num" x-text="item.size"></span>
+                                        </div>
                                     </template>
                                 </div>
-                                <small class="form-hint">Maksimal 2 berkas. PDF, Word, PPT, Excel, CSV, TXT, JPG/PNG, atau ZIP; maks 20 MB per berkas.@if ($submission?->hasFiles()) Kosongkan bila tidak ingin mengganti berkas yang sudah ada.@endif</small>
+                                @if ($submission?->hasFiles())
+                                    <small class="form-hint">Kosongkan bila tidak ingin mengganti berkas yang sudah ada.</small>
+                                @endif
                             </div>
                         @endif
 
