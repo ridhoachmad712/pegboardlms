@@ -12,12 +12,13 @@ class AttendanceService
     /**
      * Grid kehadiran satu kelas: mahasiswa × pertemuan.
      *
-     * @return array{meetings: Collection, students: Collection, matrix: array, summary: array, sessions: int}
+     * @return array{meetings: Collection, students: Collection, matrix: array, summary: array, sessions: int, total_meetings: int}
      */
     public function gridForCourse(Course $course): array
     {
         $meetings = $course->meetings()->orderBy('number')->get();
         $students = $course->students()->get();
+        $totalMeetings = $meetings->count();
 
         $records = Attendance::whereIn('meeting_id', $meetings->pluck('id'))->get();
 
@@ -40,14 +41,29 @@ class AttendanceService
                     $hadir++;
                 }
             }
+            $recorded = 0;
+            foreach ($meetings as $m) {
+                if (! empty($matrix[$s->id][$m->id])) {
+                    $recorded++;
+                }
+            }
             $summary[$s->id] = [
                 'hadir' => $hadir,
+                'recorded' => $recorded,
                 'sessions' => $sessions,
+                'total_meetings' => $totalMeetings,
                 'percent' => $sessions > 0 ? round($hadir / $sessions * 100, 1) : null,
             ];
         }
 
-        return compact('meetings', 'students', 'matrix', 'summary', 'sessions');
+        return [
+            'meetings' => $meetings,
+            'students' => $students,
+            'matrix' => $matrix,
+            'summary' => $summary,
+            'sessions' => $sessions,
+            'total_meetings' => $totalMeetings,
+        ];
     }
 
     /** Persentase kehadiran satu mahasiswa di satu kelas (tanpa memuat seluruh grid). */

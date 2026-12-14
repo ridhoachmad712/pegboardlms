@@ -110,6 +110,7 @@
                             </th>
                         @endforeach
                         <th class="text-center text-nowrap">%</th>
+                        <th class="text-center text-nowrap" title="Jumlah absensi terisi (H/I/S/A) dari total pertemuan">Jumlah</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -133,7 +134,10 @@
                                 </td>
                             @endforeach
                             @php($pct = $grid['summary'][$s->id]['percent'])
+                            @php($recorded = $grid['summary'][$s->id]['recorded'] ?? 0)
+                            @php($totalMeetings = $grid['total_meetings'] ?? $grid['meetings']->count())
                             <td class="text-center fw-bold text-nowrap num {{ ! is_null($pct) && $pct < 75 ? 'text-red' : '' }}" data-pct-user="{{ $s->id }}">{{ is_null($pct) ? '—' : $pct.'%' }}</td>
+                            <td class="text-center fw-semibold text-nowrap num {{ $recorded === 0 ? 'text-secondary' : '' }}" data-count-user="{{ $s->id }}">{{ $recorded }}/{{ $totalMeetings }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -181,6 +185,15 @@
                         var p = data.percents[uid];
                         cell.textContent = (p === null || p === undefined) ? '—' : (p + '%');
                         cell.classList.toggle('text-red', p !== null && p !== undefined && p < 75);
+                    });
+                }
+                if (data.recorded && data.total_meetings !== undefined) {
+                    Object.keys(data.recorded).forEach(function (uid) {
+                        var cell = document.querySelector('[data-count-user="' + uid + '"]');
+                        if (!cell) return;
+                        var count = data.recorded[uid];
+                        cell.textContent = count + '/' + data.total_meetings;
+                        cell.classList.toggle('text-secondary', Number(count) === 0);
                     });
                 }
             }

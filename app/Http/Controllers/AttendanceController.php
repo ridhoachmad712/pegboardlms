@@ -256,7 +256,9 @@ class AttendanceController extends Controller
             'user_id' => $userId,
             'status' => $status,
             'sessions' => $grid['sessions'],
+            'total_meetings' => $grid['total_meetings'],
             'percents' => collect($grid['summary'])->map(fn ($s) => $s['percent'])->all(),
+            'recorded' => collect($grid['summary'])->map(fn ($s) => $s['recorded'])->all(),
         ]);
     }
 
@@ -298,7 +300,9 @@ class AttendanceController extends Controller
             'meeting_id' => $meeting->id,
             'statuses' => $meeting->attendances()->pluck('status', 'user_id')->all(),
             'sessions' => $grid['sessions'],
+            'total_meetings' => $grid['total_meetings'],
             'percents' => collect($grid['summary'])->map(fn ($s) => $s['percent'])->all(),
+            'recorded' => collect($grid['summary'])->map(fn ($s) => $s['recorded'])->all(),
         ]);
     }
 
