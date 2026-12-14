@@ -460,6 +460,34 @@ document.addEventListener('DOMContentLoaded', function () {
             rows.forEach(function (r) { tbody.appendChild(r); });
         });
     });
+
+    // Sinkronkan tinggi header sticky agar card mata kuliah & menu menempel rapi tanpa celah/tumpang-tindih
+    var topWrap = document.querySelector('.v3-topcard-wrap');
+    var courseHero = document.querySelector('.course-hero');
+    var rootStyle = document.documentElement.style;
+    function syncStickyOffsets() {
+        var topH = topWrap ? Math.ceil(topWrap.getBoundingClientRect().height) : 0;
+        var heroH = 0;
+        if (courseHero && window.matchMedia('(min-width: 768px)').matches) {
+            heroH = Math.ceil(courseHero.getBoundingClientRect().height);
+        }
+        rootStyle.setProperty('--lms-topbar-h', topH + 'px');
+        rootStyle.setProperty('--lms-hero-h', heroH + 'px');
+        if (courseHero) {
+            var stuck = window.matchMedia('(min-width: 768px)').matches
+                && window.scrollY > 4
+                && courseHero.getBoundingClientRect().top <= topH + 2;
+            courseHero.classList.toggle('is-stuck', stuck);
+        }
+    }
+    syncStickyOffsets();
+    window.addEventListener('scroll', syncStickyOffsets, { passive: true });
+    window.addEventListener('resize', syncStickyOffsets, { passive: true });
+    if (window.ResizeObserver) {
+        var ro = new ResizeObserver(syncStickyOffsets);
+        if (topWrap) ro.observe(topWrap);
+        if (courseHero) ro.observe(courseHero);
+    }
 });
 
 window.lmsCopy = function (btn, text) {

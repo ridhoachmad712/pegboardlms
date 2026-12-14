@@ -131,7 +131,7 @@ html, body {
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--lms-bg);
     color: var(--lms-ink);
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 button, input, select, textarea, h1, h2, h3, h4, h5, h6, p, a, li, td, th, label, .btn, .form-control, .form-select, .card-title, .page-title, .dropdown-item, .nav-link, .badge {
@@ -217,9 +217,9 @@ h1, h2, h3, h4, .page-title, .card-title { letter-spacing: -0.02em; }
 
 /* v3 Rounded White Topcard Header */
 .v3-topcard-wrap {
-    position: sticky; top: 0; z-index: 1020;
-    padding: 0.75rem 1rem 0;
-    background: linear-gradient(180deg, var(--lms-bg) 75%, transparent);
+    position: sticky; top: 0; z-index: 1030;
+    padding: 0.7rem 1rem 0.55rem;
+    background: var(--lms-bg);
 }
 .v3-topcard {
     max-width: 1280px; margin: 0 auto;
@@ -607,6 +607,32 @@ a.v3-kpi:hover { box-shadow: var(--lms-shadow-md); border-color: var(--lms-borde
     color: var(--tblr-body-color);
     overflow: visible;
 }
+@media (min-width: 768px) {
+    .course-hero {
+        position: sticky;
+        top: var(--lms-topbar-h, 4.45rem);
+        z-index: 1015;
+        box-shadow: var(--lms-shadow-sm);
+        transition: box-shadow 0.16s ease;
+    }
+    .course-hero.is-stuck {
+        box-shadow: var(--lms-shadow-md);
+    }
+    .v3-underline-tabs-wrap--standalone {
+        position: sticky;
+        top: var(--lms-topbar-h, 4.45rem);
+        z-index: 1015;
+    }
+}
+@media (max-width: 767.98px) {
+    .course-app-bar {
+        position: sticky;
+        top: var(--lms-topbar-h, 3.85rem);
+        z-index: 1015;
+        background: var(--lms-bg);
+        padding-bottom: 0.35rem;
+    }
+}
 .course-hero-title { font-size: 1.2rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 @media (min-width: 768px) { .course-hero-title { font-size: 1.38rem; } }
 .course-hero-switcher {
@@ -760,8 +786,8 @@ a.v3-kpi:hover { box-shadow: var(--lms-shadow-md); border-color: var(--lms-borde
 
 .lms-chapter-list {
     position: sticky;
-    top: 1rem;
-    max-height: calc(100vh - 7rem);
+    top: calc(var(--lms-topbar-h, 4.45rem) + var(--lms-hero-h, 0px) + 0.75rem);
+    max-height: calc(100vh - var(--lms-topbar-h, 4.45rem) - var(--lms-hero-h, 0px) - 2rem);
     overflow-y: auto;
 }
 .lms-chapter-item {
@@ -1052,8 +1078,8 @@ code { overflow-wrap: anywhere; word-break: break-word; }
 
 /* Mobile Refinements (<= 575.98px) */
 @media (max-width: 575.98px) {
-    html, body { max-width: 100%; overflow-x: hidden; }
-    .v3-topcard-wrap { padding: 0.6rem 0.75rem 0; }
+    html, body { max-width: 100%; overflow-x: clip; }
+    .v3-topcard-wrap { padding: 0.55rem 0.75rem 0.45rem; }
     .v3-topcard { padding: 0.45rem 0.65rem; border-radius: 14px; }
     .page-body > .container-xl,
     .page-header .container-xl { max-width: 100%; padding-left: 0.75rem; padding-right: 0.75rem; }
