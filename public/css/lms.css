@@ -843,6 +843,52 @@ a.v3-kpi:hover { box-shadow: var(--lms-shadow-md); border-color: var(--lms-borde
     background: var(--v3-blue-soft) !important;
     color: var(--v3-blue) !important;
 }
+
+/* Matriks Kehadiran Interaktif (klik langsung H/I/S/A dari tabel rekap) */
+.att-cell-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 1.85rem;
+    height: 1.85rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--lms-ink-3);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+.att-cell-btn:hover {
+    border-color: var(--lms-border-strong);
+    background: var(--lms-surface-subtle);
+    transform: scale(1.06);
+}
+.att-cell-btn.is-saving { opacity: 0.55; pointer-events: none; }
+.att-cell-btn[data-status="hadir"] { background: var(--v3-green-soft); color: var(--v3-green); }
+.att-cell-btn[data-status="izin"] { background: var(--v3-azure-soft); color: var(--v3-azure); }
+.att-cell-btn[data-status="sakit"] { background: var(--v3-amber-soft); color: #b78516; }
+[data-bs-theme="dark"] .att-cell-btn[data-status="sakit"] { color: var(--v3-amber); }
+.att-cell-btn[data-status="alpa"] { background: var(--v3-coral-soft); color: var(--v3-coral); }
+
+.att-mode-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.att-mode-pill {
+    border: 1px solid var(--lms-border-strong);
+    background: var(--lms-surface);
+    color: var(--lms-ink-2);
+    border-radius: 999px;
+    padding: 0.22rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.att-mode-pill:hover { color: var(--lms-ink); background: var(--lms-surface-subtle); }
+.att-mode-pill.active {
+    background: var(--v3-blue-soft);
+    color: var(--v3-blue);
+    border-color: color-mix(in srgb, var(--v3-blue) 35%, transparent);
+}
 .v3-underline-tab {
     display: inline-flex;
     align-items: center;

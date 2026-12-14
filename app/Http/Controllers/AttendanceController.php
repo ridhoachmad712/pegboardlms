@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
@@ -218,6 +219,87 @@ class AttendanceController extends Controller
         }
 
         return back()->with('status', 'Kehadiran diperbarui.');
+    }
+
+    /** Ubah/hapus 1 sel kehadiran langsung dari matriks Kehadiran (AJAX). */
+    public function quickUpdate(Request $request, Course $course, AttendanceService $service): JsonResponse
+    {
+        $this->ensureCourseOwner($request, $course);
+
+        $data = $request->validate([
+            'meeting_id' => ['required', 'integer', Rule::exists('meetings', 'id')->where('course_id', $course->id)],
+            'user_id' => ['required', 'integer'],
+            'status' => ['nullable', Rule::in(Attendance::STATUSES)],
+        ]);
+
+        $userId = (int) $data['user_id'];
+        $meetingId = (int) $data['meeting_id'];
+
+        abort_unless($course->students()->whereKey($userId)->exists(), 422, 'Mahasiswa tidak terdaftar di kelas ini.');
+
+        $status = $data['status'] ?? null;
+        if ($status === null || $status === '') {
+            Attendance::where('meeting_id', $meetingId)->where('user_id', $userId)->delete();
+            $status = null;
+        } else {
+            Attendance::updateOrCreate(
+                ['meeting_id' => $meetingId, 'user_id' => $userId],
+                ['status' => $status, 'method' => 'manual'],
+            );
+        }
+
+        $grid = $service->gridForCourse($course);
+
+        return response()->json([
+            'ok' => true,
+            'meeting_id' => $meetingId,
+            'user_id' => $userId,
+            'status' => $status,
+            'sessions' => $grid['sessions'],
+            'percents' => collect($grid['summary'])->map(fn ($s) => $s['percent'])->all(),
+        ]);
+    }
+
+    /** Isi massal satu kolom pertemuan (kosong saja atau semua) langsung dari matriks. */
+    public function bulkFill(Request $request, Meeting $meeting, AttendanceService $service): JsonResponse
+    {
+        $meeting->loadMissing('course');
+        $this->ensureCourseOwner($request, $meeting->course);
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in(Attendance::STATUSES)],
+            'scope' => ['required', Rule::in(['empty', 'all'])],
+        ]);
+
+        $enrolledIds = $meeting->course->students()->pluck('users.id')->all();
+
+        if ($data['scope'] === 'empty') {
+            $existingIds = $meeting->attendances()->pluck('user_id')->all();
+            $targets = array_diff($enrolledIds, $existingIds);
+            foreach ($targets as $uid) {
+                Attendance::updateOrCreate(
+                    ['meeting_id' => $meeting->id, 'user_id' => $uid],
+                    ['status' => $data['status'], 'method' => 'manual'],
+                );
+            }
+        } else {
+            foreach ($enrolledIds as $uid) {
+                Attendance::updateOrCreate(
+                    ['meeting_id' => $meeting->id, 'user_id' => $uid],
+                    ['status' => $data['status'], 'method' => 'manual'],
+                );
+            }
+        }
+
+        $grid = $service->gridForCourse($meeting->course);
+
+        return response()->json([
+            'ok' => true,
+            'meeting_id' => $meeting->id,
+            'statuses' => $meeting->attendances()->pluck('status', 'user_id')->all(),
+            'sessions' => $grid['sessions'],
+            'percents' => collect($grid['summary'])->map(fn ($s) => $s['percent'])->all(),
+        ]);
     }
 
     /** Hasilkan QR sebagai data-URI SVG. */

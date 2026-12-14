@@ -291,12 +291,14 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
             Route::get('/activity', [AdminActivityController::class, 'index'])->name('activity.index');
         });
 
-        // Absensi — sesi & edit manual
+        // Absensi — sesi & edit manual (termasuk inline matrix cepat)
         Route::get('/meetings/{meeting}/attendance', [AttendanceController::class, 'session'])->name('attendance.session');
         Route::get('/meetings/{meeting}/attendance/live', [AttendanceController::class, 'liveStatus'])->name('attendance.live');
         Route::post('/meetings/{meeting}/attendance/start', [AttendanceController::class, 'start'])->name('attendance.start');
         Route::post('/meetings/{meeting}/attendance/close', [AttendanceController::class, 'close'])->name('attendance.close');
         Route::post('/meetings/{meeting}/attendance', [AttendanceController::class, 'updateStatus'])->name('attendance.update');
+        Route::post('/courses/{course}/attendance/quick', [AttendanceController::class, 'quickUpdate'])->name('attendance.quick');
+        Route::post('/meetings/{meeting}/attendance/bulk', [AttendanceController::class, 'bulkFill'])->name('attendance.bulk');
 
         // Silabus / RPS — edit
         Route::get('/courses/{course}/syllabus/edit', [SyllabusController::class, 'edit'])->name('syllabus.edit');

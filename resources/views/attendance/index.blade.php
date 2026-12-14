@@ -31,6 +31,7 @@
         </x-empty-state>
     </div></div>
 @elseif ($isDosen)
+    @php($canEdit = ! $course->isCompleted() && ! \App\Support\Monitoring::active())
     {{-- Pintasan buka sesi absensi cepat (nyaman di HP tanpa geser tabel lebar) --}}
     <div class="d-md-none mb-3">
         <div class="small text-secondary mb-2">Buka sesi absensi per pertemuan:</div>
@@ -46,17 +47,69 @@
     <div class="card">
         <div class="card-header d-flex flex-wrap align-items-center gap-2">
             <h3 class="card-title mb-0">Mahasiswa × Pertemuan</h3>
-            <div class="ms-md-auto small text-secondary">H=Hadir · I=Izin · S=Sakit · A=Alpa · {{ $grid['sessions'] }} sesi · klik <strong>P1/P2</strong> untuk buka sesi</div>
+            <span class="badge bg-secondary-lt rounded-pill num"><span id="att-sessions-count">{{ $grid['sessions'] }}</span> sesi</span>
+            @if ($canEdit)
+                <span id="att-save-state" class="small text-secondary ms-md-auto" aria-live="polite">
+                    Klik sel untuk absen langsung · klik <strong>P1/P2</strong> untuk aksi kolom/QR
+                </span>
+            @else
+                <div class="ms-md-auto small text-secondary">H=Hadir · I=Izin · S=Sakit · A=Alpa · klik <strong>P1/P2</strong> untuk buka sesi</div>
+            @endif
         </div>
+        @if ($grid['students']->isNotEmpty())
+            <div class="card-body py-2 border-bottom d-flex flex-wrap align-items-center gap-2">
+                <input type="search" class="form-control form-control-sm" style="max-width:220px" placeholder="Cari mahasiswa…" data-table-search="#tbl-att-matrix" aria-label="Cari mahasiswa">
+                @if ($canEdit)
+                    <div class="att-mode-bar ms-md-auto" id="att-brush-bar" role="group" aria-label="Mode klik sel">
+                        <span class="small text-secondary me-1">Mode klik:</span>
+                        <button type="button" class="att-mode-pill active" data-brush="cycle" title="Klik sel untuk berputar: Kosong → H → I → S → A">Siklus (H/I/S/A)</button>
+                        <button type="button" class="att-mode-pill" data-brush="hadir">H · Hadir</button>
+                        <button type="button" class="att-mode-pill" data-brush="izin">I · Izin</button>
+                        <button type="button" class="att-mode-pill" data-brush="sakit">S · Sakit</button>
+                        <button type="button" class="att-mode-pill" data-brush="alpa">A · Alpa</button>
+                        <button type="button" class="att-mode-pill" data-brush="">Hapus</button>
+                    </div>
+                @endif
+            </div>
+        @endif
         <div class="table-responsive">
-            <table class="table table-vcenter table-bordered card-table lms-matrix-table">
+            <table id="tbl-att-matrix" @if ($canEdit) data-quick-url="{{ route('attendance.quick', $course) }}" @endif class="table table-vcenter table-bordered card-table lms-matrix-table">
                 <thead>
                     <tr>
                         <th>Mahasiswa</th>
                         @foreach ($grid['meetings'] as $m)
-                            <th class="text-center" title="Buka sesi absensi: {{ $m->topic }}"><a href="{{ route('attendance.session', $m) }}" class="btn btn-sm btn-outline-primary px-2 py-1">P{{ $m->number }}</a></th>
+                            <th class="text-center">
+                                @if ($canEdit)
+                                    <div class="dropdown">
+                                        <button type="button" class="btn btn-sm btn-outline-primary px-2 py-1" data-bs-toggle="dropdown" aria-expanded="false" title="P{{ $m->number }}: {{ $m->topic }}">
+                                            P{{ $m->number }}
+                                        </button>
+                                        <div class="dropdown-menu dropdown-menu-end" style="min-width:13.5rem;">
+                                            <div class="dropdown-header small text-truncate">P{{ $m->number }} — {{ $m->topic }}</div>
+                                            <button type="button" class="dropdown-item js-bulk-att"
+                                                    data-url="{{ route('attendance.bulk', $m) }}" data-meeting-id="{{ $m->id }}" data-status="hadir" data-scope="empty">
+                                                <i class="ti ti-check me-2 text-green"></i>Kosong → Hadir
+                                            </button>
+                                            <button type="button" class="dropdown-item js-bulk-att"
+                                                    data-url="{{ route('attendance.bulk', $m) }}" data-meeting-id="{{ $m->id }}" data-status="hadir" data-scope="all">
+                                                <i class="ti ti-checks me-2 text-green"></i>Semua → Hadir
+                                            </button>
+                                            <button type="button" class="dropdown-item js-bulk-att"
+                                                    data-url="{{ route('attendance.bulk', $m) }}" data-meeting-id="{{ $m->id }}" data-status="alpa" data-scope="empty">
+                                                <i class="ti ti-circle-x me-2 text-red"></i>Kosong → Alpa
+                                            </button>
+                                            <div class="dropdown-divider"></div>
+                                            <a href="{{ route('attendance.session', $m) }}" class="dropdown-item">
+                                                <i class="ti ti-qrcode me-2 text-primary"></i>Buka Sesi QR / Detail
+                                            </a>
+                                        </div>
+                                    </div>
+                                @else
+                                    <a href="{{ route('attendance.session', $m) }}" class="btn btn-sm btn-outline-primary px-2 py-1" title="Buka sesi absensi: {{ $m->topic }}">P{{ $m->number }}</a>
+                                @endif
+                            </th>
                         @endforeach
-                        <th class="text-center">%</th>
+                        <th class="text-center text-nowrap">%</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -65,18 +118,164 @@
                             <td>{{ $s->name }}<div class="small text-secondary">{{ $s->nim_nip }}</div></td>
                             @foreach ($grid['meetings'] as $m)
                                 @php($st = $grid['matrix'][$s->id][$m->id] ?? null)
-                                <td class="text-center">
-                                    @if ($st)<span class="badge bg-{{ $letter[$st][1] }}-lt">{{ $letter[$st][0] }}</span>@else<span class="text-secondary">·</span>@endif
+                                <td class="text-center p-1">
+                                    @if ($canEdit)
+                                        <button type="button"
+                                                class="att-cell-btn"
+                                                data-user-id="{{ $s->id }}"
+                                                data-meeting-id="{{ $m->id }}"
+                                                data-status="{{ $st ?? '' }}"
+                                                aria-label="{{ $s->name }} P{{ $m->number }}"
+                                                title="{{ $s->name }} · P{{ $m->number }} ({{ $st ? ucfirst($st) : 'Kosong' }})">{{ $st ? $letter[$st][0] : '·' }}</button>
+                                    @else
+                                        @if ($st)<span class="badge bg-{{ $letter[$st][1] }}-lt">{{ $letter[$st][0] }}</span>@else<span class="text-secondary">·</span>@endif
+                                    @endif
                                 </td>
                             @endforeach
                             @php($pct = $grid['summary'][$s->id]['percent'])
-                            <td class="text-center fw-bold {{ ! is_null($pct) && $pct < 75 ? 'text-red' : '' }}">{{ is_null($pct) ? '—' : $pct.'%' }}</td>
+                            <td class="text-center fw-bold text-nowrap num {{ ! is_null($pct) && $pct < 75 ? 'text-red' : '' }}" data-pct-user="{{ $s->id }}">{{ is_null($pct) ? '—' : $pct.'%' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
     </div>
+
+    @if ($canEdit)
+        @push('scripts')
+        <script>
+        (function () {
+            var table = document.getElementById('tbl-att-matrix');
+            if (!table) return;
+
+            var quickUrl = table.getAttribute('data-quick-url');
+            var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            var stateEl = document.getElementById('att-save-state');
+            var sessionsEl = document.getElementById('att-sessions-count');
+            var letters = { hadir: 'H', izin: 'I', sakit: 'S', alpa: 'A' };
+            var cycleOrder = ['', 'hadir', 'izin', 'sakit', 'alpa'];
+            var brush = 'cycle';
+
+            document.querySelectorAll('#att-brush-bar [data-brush]').forEach(function (pill) {
+                pill.addEventListener('click', function () {
+                    document.querySelectorAll('#att-brush-bar [data-brush]').forEach(function (p) { p.classList.remove('active'); });
+                    pill.classList.add('active');
+                    brush = pill.getAttribute('data-brush') || '';
+                });
+            });
+
+            function applyCell(btn, status) {
+                var clean = status || '';
+                btn.setAttribute('data-status', clean);
+                btn.textContent = clean ? (letters[clean] || '·') : '·';
+            }
+
+            function syncSummary(data) {
+                if (sessionsEl && data.sessions !== undefined) {
+                    sessionsEl.textContent = data.sessions;
+                }
+                if (data.percents) {
+                    Object.keys(data.percents).forEach(function (uid) {
+                        var cell = document.querySelector('[data-pct-user="' + uid + '"]');
+                        if (!cell) return;
+                        var p = data.percents[uid];
+                        cell.textContent = (p === null || p === undefined) ? '—' : (p + '%');
+                        cell.classList.toggle('text-red', p !== null && p !== undefined && p < 75);
+                    });
+                }
+            }
+
+            function setStatusMessage(msg, isErr) {
+                if (!stateEl) return;
+                stateEl.textContent = msg;
+                stateEl.classList.toggle('text-red', !!isErr);
+                stateEl.classList.toggle('text-green', !isErr && msg.indexOf('Tersimpan') !== -1);
+                stateEl.classList.toggle('text-secondary', !isErr && msg.indexOf('Tersimpan') === -1);
+            }
+
+            table.addEventListener('click', function (e) {
+                var btn = e.target.closest('.att-cell-btn');
+                if (!btn) return;
+
+                var prev = btn.getAttribute('data-status') || '';
+                var next;
+                if (brush === 'cycle') {
+                    var idx = cycleOrder.indexOf(prev);
+                    next = cycleOrder[(idx + 1) % cycleOrder.length];
+                } else if (brush === '') {
+                    next = '';
+                } else {
+                    next = (prev === brush) ? '' : brush;
+                }
+
+                applyCell(btn, next);
+                btn.classList.add('is-saving');
+                setStatusMessage('Menyimpan…', false);
+
+                fetch(quickUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf
+                    },
+                    body: JSON.stringify({
+                        meeting_id: parseInt(btn.getAttribute('data-meeting-id'), 10),
+                        user_id: parseInt(btn.getAttribute('data-user-id'), 10),
+                        status: next || null
+                    })
+                })
+                .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.message || 'Gagal menyimpan'); return d; }); })
+                .then(function (d) {
+                    applyCell(btn, d.status || '');
+                    syncSummary(d);
+                    setStatusMessage('Tersimpan otomatis', false);
+                })
+                .catch(function (err) {
+                    applyCell(btn, prev);
+                    setStatusMessage(err.message || 'Gagal menyimpan perubahan', true);
+                })
+                .finally(function () {
+                    btn.classList.remove('is-saving');
+                });
+            });
+
+            document.querySelectorAll('.js-bulk-att').forEach(function (item) {
+                item.addEventListener('click', function () {
+                    var url = item.getAttribute('data-url');
+                    var meetingId = item.getAttribute('data-meeting-id');
+                    var status = item.getAttribute('data-status');
+                    var scope = item.getAttribute('data-scope');
+                    setStatusMessage('Menyimpan perubahan kolom…', false);
+
+                    fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf
+                        },
+                        body: JSON.stringify({ status: status, scope: scope })
+                    })
+                    .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.message || 'Gagal memperbarui kolom'); return d; }); })
+                    .then(function (d) {
+                        var map = d.statuses || {};
+                        table.querySelectorAll('.att-cell-btn[data-meeting-id="' + meetingId + '"]').forEach(function (cell) {
+                            var uid = cell.getAttribute('data-user-id');
+                            applyCell(cell, map[uid] || '');
+                        });
+                        syncSummary(d);
+                        setStatusMessage('Kolom diperbarui & tersimpan', false);
+                    })
+                    .catch(function (err) {
+                        setStatusMessage(err.message || 'Gagal memperbarui kolom', true);
+                    });
+                });
+            });
+        })();
+        </script>
+        @endpush
+    @endif
 @else
     {{-- Mahasiswa: kehadiran pribadi --}}
     @php($pct = $grid['summary'][$me->id]['percent'] ?? null)
