@@ -68,18 +68,7 @@
 @php($isGroup = $assignment->isGroup())
 @include('courses._subnav')
 
-<div id="ai-bulk-panel" class="card mb-3 d-none" aria-live="polite">
-    <div class="card-body">
-        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-            <span id="ai-bulk-spinner" class="spinner-border spinner-border-sm text-primary" role="status"></span>
-            <strong id="ai-bulk-title">Menilai tugas dengan AI…</strong>
-            <span id="ai-bulk-counter" class="badge bg-blue-lt num ms-auto">0 / 0</span>
-            <button type="button" id="ai-bulk-stop" class="btn btn-sm">Hentikan</button>
-        </div>
-        <div class="progress mb-2" style="height:6px"><div id="ai-bulk-bar" class="progress-bar bg-primary" style="width:0%"></div></div>
-        <div id="ai-bulk-detail" class="small text-secondary">Mempersiapkan antrean penilaian…</div>
-    </div>
-</div>
+@include('partials._ai-bulk-panel', ['title' => 'Menilai tugas dengan AI…'])
 
 {{-- Ringkasan pengumpulan & metadata terpadu (1 kartu bersih bersekat 1px) --}}
 <div class="card mb-3 overflow-hidden">
@@ -222,7 +211,7 @@
     <div class="card-header">
         <h3 class="card-title">Pengumpulan ({{ $submissions->count() }})</h3>
         @if (! $submissions->isEmpty())
-            <input type="text" class="form-control form-control-sm ms-auto" style="max-width:220px" placeholder="Cari mahasiswa…" data-table-search="#tbl-subs">
+            <input type="search" id="sub-search" class="form-control form-control-sm ms-auto" style="max-width:220px" placeholder="Cari mahasiswa…" aria-label="Cari pengumpulan">
         @endif
     </div>
     @if (! $submissions->isEmpty())
@@ -284,13 +273,27 @@
                     @php($critMax = $assignment->rubricCriteria->sum('max_points'))
                     <div class="list-group list-group-flush mb-2">
                         @foreach ($assignment->rubricCriteria as $crit)
-                            <div class="list-group-item px-0 d-flex align-items-center">
-                                <span class="me-auto">{{ $crit->name }}</span>
-                                <span class="badge bg-blue-lt me-2">maks {{ \App\Support\Grades::num($crit->max_points) }}</span>
+                            <div class="list-group-item px-0" x-data="{ editing: false }">
+                                <div class="d-flex align-items-center gap-1" x-show="!editing">
+                                    <span class="me-auto">{{ $crit->name }}</span>
+                                    <span class="badge bg-blue-lt me-1">maks {{ \App\Support\Grades::num($crit->max_points) }}</span>
+                                    @unless ($course->isCompleted())
+                                        <button type="button" class="btn btn-sm btn-ghost-secondary" @click="editing = true" title="Edit kriteria" aria-label="Edit kriteria {{ $crit->name }}"><i class="ti ti-pencil"></i></button>
+                                        <form method="POST" action="{{ route('rubric.destroy', $crit) }}" data-confirm="Hapus kriteria &quot;{{ $crit->name }}&quot;? Skor rubrik terkait ikut terhapus.">
+                                            @csrf @method('DELETE')
+                                            <button class="btn btn-sm btn-ghost-danger" title="Hapus kriteria" aria-label="Hapus kriteria {{ $crit->name }}"><i class="ti ti-trash"></i></button>
+                                        </form>
+                                    @endunless
+                                </div>
                                 @unless ($course->isCompleted())
-                                    <form method="POST" action="{{ route('rubric.destroy', $crit) }}" data-confirm="Hapus kriteria &quot;{{ $crit->name }}&quot;? Skor rubrik terkait ikut terhapus.">
-                                        @csrf @method('DELETE')
-                                        <button class="btn btn-sm btn-ghost-danger" title="Hapus kriteria" aria-label="Hapus kriteria {{ $crit->name }}"><i class="ti ti-trash"></i></button>
+                                    <form method="POST" action="{{ route('rubric.update', $crit) }}" x-show="editing" x-cloak class="row g-2 align-items-center">
+                                        @csrf @method('PUT')
+                                        <div class="col-6"><input type="text" name="name" class="form-control form-control-sm" value="{{ $crit->name }}" required aria-label="Nama kriteria"></div>
+                                        <div class="col-3"><input type="number" step="0.01" min="0.5" name="max_points" class="form-control form-control-sm" value="{{ $crit->max_points }}" required aria-label="Poin maksimal"></div>
+                                        <div class="col-3 d-flex justify-content-end gap-1">
+                                            <button type="submit" class="btn btn-sm btn-primary" aria-label="Simpan kriteria"><i class="ti ti-check"></i></button>
+                                            <button type="button" class="btn btn-sm" @click="editing = false" aria-label="Batal"><i class="ti ti-circle-x"></i></button>
+                                        </div>
                                     </form>
                                 @endunless
                             </div>
@@ -343,21 +346,7 @@
     </div>
 @endif
 
-{{-- Modal preview berkas jawaban (PDF inline / Office via viewer) --}}
-<div class="modal modal-blur fade" id="modal-preview" tabindex="-1">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title text-truncate" id="preview-title">Preview Berkas</h5>
-                <a href="#" id="preview-download" class="btn btn-sm ms-auto"><i class="ti ti-download me-1"></i>Unduh</a>
-                <button type="button" class="btn-close ms-2" data-bs-dismiss="modal" aria-label="Tutup"></button>
-            </div>
-            <div class="modal-body p-0" style="height:80vh">
-                <iframe id="preview-frame" src="" title="Preview berkas jawaban" style="width:100%;height:100%;border:0"></iframe>
-            </div>
-        </div>
-    </div>
-</div>
+@include('partials._preview-modal', ['defaultTitle' => 'Preview Berkas'])
 
 @include('assignments._duplicate-modal')
 @endsection
@@ -366,39 +355,37 @@
 <script>
 (function () {
     var group = document.getElementById('sub-filter');
+    var searchInput = document.getElementById('sub-search');
     var table = document.getElementById('tbl-subs');
-    if (!group || !table) return;
-    group.querySelectorAll('button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            group.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
-            btn.classList.add('active');
-            var f = btn.dataset.filter;
-            table.querySelectorAll('tbody tr').forEach(function (tr) {
-                var show = f === 'all'
-                    || (f === 'late' && tr.dataset.late === '1')
-                    || (f === 'ontime' && tr.dataset.late === '0')
-                    || (f === 'ungraded' && tr.dataset.graded === '0');
-                tr.style.display = show ? '' : 'none';
+    if (!table) return;
+
+    function applyFilters() {
+        var activeBtn = group ? group.querySelector('button.active') : null;
+        var f = activeBtn ? (activeBtn.dataset.filter || 'all') : 'all';
+        var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+
+        table.querySelectorAll('tbody tr').forEach(function (tr) {
+            var matchFilter = f === 'all'
+                || (f === 'late' && tr.dataset.late === '1')
+                || (f === 'ontime' && tr.dataset.late === '0')
+                || (f === 'ungraded' && tr.dataset.graded === '0');
+            var matchSearch = q === '' || tr.textContent.toLowerCase().indexOf(q) > -1;
+            tr.style.display = (matchFilter && matchSearch) ? '' : 'none';
+        });
+    }
+
+    if (group) {
+        group.querySelectorAll('button').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                group.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
+                btn.classList.add('active');
+                applyFilters();
             });
         });
-    });
-})();
-
-// Preview berkas jawaban: isi iframe modal dari tombol yang diklik.
-(function () {
-    var modal = document.getElementById('modal-preview');
-    if (!modal) return;
-    var frame = document.getElementById('preview-frame');
-    var titleEl = document.getElementById('preview-title');
-    var dl = document.getElementById('preview-download');
-    modal.addEventListener('show.bs.modal', function (e) {
-        var btn = e.relatedTarget;
-        if (!btn) return;
-        frame.src = btn.getAttribute('data-preview-url') || '';
-        titleEl.textContent = btn.getAttribute('data-preview-title') || 'Preview Berkas';
-        if (dl) dl.setAttribute('href', btn.getAttribute('data-download-url') || '#');
-    });
-    modal.addEventListener('hidden.bs.modal', function () { frame.src = ''; });
+    }
+    if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+    }
 })();
 </script>
 @endpush

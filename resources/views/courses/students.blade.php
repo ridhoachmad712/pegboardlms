@@ -13,7 +13,7 @@
             <div class="d-flex align-items-center gap-2">
                 <span class="h2 mb-0 fw-bold font-monospace" style="letter-spacing:.18em">{{ $course->join_code ?? '—' }}</span>
                 @if ($course->join_code)
-                    <button type="button" class="btn btn-sm btn-icon bg-white text-primary border-0 shadow-sm" title="Salin kode gabung" aria-label="Salin kode gabung"
+                    <button type="button" class="btn btn-sm btn-icon text-primary shadow-sm" title="Salin kode gabung" aria-label="Salin kode gabung"
                             onclick="window.lmsCopy(this, '{{ $course->join_code }}')">
                         <span data-copy-idle><x-icon name="copy" /></span>
                         <span data-copy-done class="d-none text-green"><x-icon name="check" /></span>
@@ -24,10 +24,10 @@
         <div class="text-secondary small me-auto">Bagikan kode ini agar mahasiswa gabung sendiri lewat menu <strong>Gabung Kelas</strong>.</div>
         @unless ($course->isCompleted())
         <div class="btn-list">
-            <a href="{{ route('enrollments.template') }}" class="btn btn-sm bg-white"><i class="ti ti-download me-1"></i>Template CSV</a>
+            <a href="{{ route('enrollments.template') }}" class="btn btn-sm"><i class="ti ti-download me-1"></i>Template CSV</a>
             <form method="POST" action="{{ route('courses.regenerateCode', $course) }}" data-confirm="Buat kode gabung baru? Kode lama tidak berlaku lagi.">
                 @csrf @method('PATCH')
-                <button class="btn btn-sm bg-white"><i class="ti ti-refresh me-1"></i>Kode baru</button>
+                <button class="btn btn-sm"><i class="ti ti-refresh me-1"></i>Kode baru</button>
             </form>
         </div>
         @endunless

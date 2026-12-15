@@ -89,13 +89,14 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
 
     // Kalender jadwal & pencarian global
     Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar');
-    Route::get('/search', [SearchController::class, 'index'])->name('search');
-    Route::get('/search/quick', [SearchController::class, 'quick'])->name('search.quick');
+    Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:60,1')->name('search');
+    Route::get('/search/quick', [SearchController::class, 'quick'])->middleware('throttle:60,1')->name('search.quick');
 
     // Profil & kata sandi
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])
+        ->middleware('throttle:6,1')->name('profile.password');
 
     // Gabung kelas via kode (mahasiswa)
     Route::get('/join', [EnrollmentController::class, 'showJoin'])->name('enrollments.join.show');
@@ -158,14 +159,16 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
 
     // ===== Kehadiran (kedua role) =====
     Route::get('/courses/{course}/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
-    Route::get('/attend/{token}', [AttendanceController::class, 'attend'])->name('attendance.attend');
+    Route::get('/attend/{token}', [AttendanceController::class, 'attend'])
+        ->middleware('throttle:20,1')->name('attendance.attend');
     // Swa-presensi mahasiswa (pertemuan Mandiri)
     Route::post('/meetings/{meeting}/self-attend', [AttendanceController::class, 'selfAttend'])
         ->middleware('throttle:20,1')->name('attendance.selfAttend');
 
     // ===== Silabus / RPS (kedua role lihat & unduh) =====
     Route::get('/courses/{course}/syllabus', [SyllabusController::class, 'show'])->name('syllabus.show');
-    Route::get('/courses/{course}/syllabus/pdf', [SyllabusController::class, 'pdf'])->name('syllabus.pdf');
+    Route::get('/courses/{course}/syllabus/pdf', [SyllabusController::class, 'pdf'])
+        ->middleware('throttle:20,1')->name('syllabus.pdf');
 
     // --- Khusus dosen ---
     Route::middleware('role:dosen')->group(function () {
@@ -186,9 +189,11 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
         // Enrollment mahasiswa
         Route::get('/courses/{course}/students', [CourseController::class, 'students'])->name('courses.students');
         Route::post('/courses/{course}/students', [EnrollmentController::class, 'store'])->name('enrollments.store');
-        Route::post('/courses/{course}/students/import', [EnrollmentController::class, 'import'])->name('enrollments.import');
+        Route::post('/courses/{course}/students/import', [EnrollmentController::class, 'import'])
+            ->middleware('throttle:15,1')->name('enrollments.import');
         Route::delete('/courses/{course}/students/{user}', [EnrollmentController::class, 'destroy'])->name('enrollments.destroy');
-        Route::post('/courses/{course}/students/bulk-destroy', [EnrollmentController::class, 'bulkDestroy'])->name('enrollments.bulkDestroy');
+        Route::post('/courses/{course}/students/bulk-destroy', [EnrollmentController::class, 'bulkDestroy'])
+            ->middleware('throttle:15,1')->name('enrollments.bulkDestroy');
 
         // Pertemuan
         Route::post('/courses/{course}/meetings', [MeetingController::class, 'store'])->name('meetings.store');
@@ -216,13 +221,15 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
         Route::post('/assignments/{assignment}/rubric', [RubricController::class, 'store'])->name('rubric.store');
         Route::put('/rubric-criteria/{criterion}', [RubricController::class, 'update'])->name('rubric.update');
         Route::delete('/rubric-criteria/{criterion}', [RubricController::class, 'destroy'])->name('rubric.destroy');
-        Route::get('/assignments/{assignment}/download-all', [SubmissionController::class, 'downloadAll'])->name('submissions.downloadAll');
+        Route::get('/assignments/{assignment}/download-all', [SubmissionController::class, 'downloadAll'])
+            ->middleware('throttle:20,1')->name('submissions.downloadAll');
         Route::post('/submissions/{submission}/reopen', [SubmissionController::class, 'reopen'])->name('submissions.reopen');
 
         // Kuis — kelola soal & nilai esai
         Route::get('/assignments/{assignment}/questions', [QuizController::class, 'questions'])->name('quizzes.questions');
         Route::get('/assignments/{assignment}/questions/export', [QuizController::class, 'exportQuestions'])->name('quizzes.questions.export');
-        Route::post('/assignments/{assignment}/questions/import', [QuizController::class, 'importQuestions'])->name('quizzes.questions.import');
+        Route::post('/assignments/{assignment}/questions/import', [QuizController::class, 'importQuestions'])
+            ->middleware('throttle:15,1')->name('quizzes.questions.import');
         Route::post('/assignments/{assignment}/questions', [QuizController::class, 'storeQuestion'])->name('quizzes.questions.store');
         Route::put('/quiz-questions/{question}', [QuizController::class, 'updateQuestion'])->name('quizzes.questions.update');
         Route::post('/quiz-questions/{question}/duplicate', [QuizController::class, 'duplicateQuestion'])->name('quizzes.questions.duplicate');
@@ -276,16 +283,19 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
             Route::get('/students', [AdminStudentController::class, 'index'])->name('students.index');
             Route::get('/students/create', [AdminStudentController::class, 'create'])->name('students.create');
             Route::post('/students', [AdminStudentController::class, 'store'])->name('students.store');
-            Route::post('/students/import', [AdminStudentController::class, 'import'])->name('students.import');
-            Route::post('/students/bulk/reset-password', [AdminStudentController::class, 'bulkResetPassword'])->name('students.bulkReset');
-            Route::post('/students/bulk/destroy', [AdminStudentController::class, 'bulkDestroy'])->name('students.bulkDestroy');
+            Route::post('/students/import', [AdminStudentController::class, 'import'])
+                ->middleware('throttle:15,1')->name('students.import');
+            Route::post('/students/bulk/reset-password', [AdminStudentController::class, 'bulkResetPassword'])
+                ->middleware('throttle:15,1')->name('students.bulkReset');
+            Route::post('/students/bulk/destroy', [AdminStudentController::class, 'bulkDestroy'])
+                ->middleware('throttle:15,1')->name('students.bulkDestroy');
             Route::get('/students/{student}/edit', [AdminStudentController::class, 'edit'])->name('students.edit');
             Route::put('/students/{student}', [AdminStudentController::class, 'update'])->name('students.update');
             Route::post('/students/{student}/reset-password', [AdminStudentController::class, 'resetPassword'])->name('students.resetPassword');
             Route::delete('/students/{student}', [AdminStudentController::class, 'destroy'])->name('students.destroy');
 
             Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
-            Route::post('/backups', [BackupController::class, 'run'])->name('backups.run');
+            Route::post('/backups', [BackupController::class, 'run'])->middleware('throttle:6,1')->name('backups.run');
             Route::get('/backups/{name}/download', [BackupController::class, 'download'])->name('backups.download');
 
             Route::get('/activity', [AdminActivityController::class, 'index'])->name('activity.index');
@@ -305,9 +315,12 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
         Route::put('/courses/{course}/syllabus', [SyllabusController::class, 'update'])->name('syllabus.update');
 
         // AI (Ringkasan, Materi, Soal & Penilaian Tugas/Esai)
-        Route::post('/materials/{material}/summarize', [AiController::class, 'summarizeMaterial'])->name('ai.material.summarize');
-        Route::post('/meetings/{meeting}/materials/generate', [AiController::class, 'generateMaterial'])->name('ai.material.generate');
-        Route::post('/assignments/{assignment}/generate-questions', [AiController::class, 'generateQuestions'])->name('ai.questions.generate');
+        Route::post('/materials/{material}/summarize', [AiController::class, 'summarizeMaterial'])
+            ->middleware('throttle:15,1')->name('ai.material.summarize');
+        Route::post('/meetings/{meeting}/materials/generate', [AiController::class, 'generateMaterial'])
+            ->middleware('throttle:15,1')->name('ai.material.generate');
+        Route::post('/assignments/{assignment}/generate-questions', [AiController::class, 'generateQuestions'])
+            ->middleware('throttle:15,1')->name('ai.questions.generate');
         Route::post('/submissions/{submission}/ai-grade', [AiController::class, 'suggestSubmissionGrade'])
             ->middleware('throttle:60,1')->name('ai.submission.grade');
         Route::post('/assignments/{assignment}/ai-grade-bulk', [AiController::class, 'bulkGradeSubmissions'])
@@ -323,12 +336,17 @@ Route::middleware(['auth', 'lecturer.active'])->group(function () {
 
         // Laporan perkuliahan (ringkasan + PDF)
         Route::get('/courses/{course}/report', [ReportController::class, 'index'])->name('reports.index');
-        Route::get('/courses/{course}/report/pdf', [ReportController::class, 'pdf'])->name('reports.pdf');
+        Route::get('/courses/{course}/report/pdf', [ReportController::class, 'pdf'])
+            ->middleware('throttle:20,1')->name('reports.pdf');
 
         // Ekspor
-        Route::get('/courses/{course}/export/nilai-excel', [ExportController::class, 'nilaiExcel'])->name('export.nilai.excel');
-        Route::get('/courses/{course}/export/absensi-excel', [ExportController::class, 'absensiExcel'])->name('export.absensi.excel');
-        Route::get('/courses/{course}/export/absensi-pdf', [ExportController::class, 'absensiPdf'])->name('export.absensi.pdf');
-        Route::get('/courses/{course}/export/nilai-pdf', [ExportController::class, 'nilaiPdf'])->name('export.nilai.pdf');
+        Route::get('/courses/{course}/export/nilai-excel', [ExportController::class, 'nilaiExcel'])
+            ->middleware('throttle:20,1')->name('export.nilai.excel');
+        Route::get('/courses/{course}/export/absensi-excel', [ExportController::class, 'absensiExcel'])
+            ->middleware('throttle:20,1')->name('export.absensi.excel');
+        Route::get('/courses/{course}/export/absensi-pdf', [ExportController::class, 'absensiPdf'])
+            ->middleware('throttle:20,1')->name('export.absensi.pdf');
+        Route::get('/courses/{course}/export/nilai-pdf', [ExportController::class, 'nilaiPdf'])
+            ->middleware('throttle:20,1')->name('export.nilai.pdf');
     });
 });

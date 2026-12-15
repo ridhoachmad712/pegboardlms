@@ -109,7 +109,10 @@
         </div>
 
         @if ($type !== 'kuis' && $isCreate)
-            <div class="card" x-data="{ rows: [] }">
+            <div class="card" x-data="{
+                rows: @js(array_values(old('rubric_criteria', []))),
+                total() { return this.rows.reduce((s, r) => s + (parseFloat(r.max_points) || 0), 0); }
+            }">
                 <div class="card-header d-flex align-items-center">
                     <div>
                         <h3 class="card-title mb-0">Rubrik Penilaian <span class="badge bg-secondary-lt ms-1">Opsional</span></h3>
@@ -134,6 +137,9 @@
                                 </div>
                             </div>
                         </template>
+                    </div>
+                    <div class="small text-secondary mt-2 text-end">
+                        Total poin rubrik: <strong class="num" x-text="total()"></strong>
                     </div>
                 </div>
             </div>

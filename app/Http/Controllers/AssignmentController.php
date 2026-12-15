@@ -44,10 +44,18 @@ class AssignmentController extends Controller
 
         // Tugas kelompok: pengumpulan bersama terbaca oleh semua anggota (bukan hanya pengupload).
         if ($user->isMahasiswa()) {
-            foreach ($assignments->where('mode', Assignment::MODE_KELOMPOK) as $a) {
-                if (! $mySubs->has($a->id) && ($gsub = $a->submissionFor($user))) {
-                    $mySubs->put($a->id, $gsub);
-                }
+            $groupIds = $assignments->where('mode', Assignment::MODE_KELOMPOK)
+                ->pluck('id')
+                ->reject(fn ($id) => $mySubs->has($id));
+            if ($groupIds->isNotEmpty()) {
+                $groupSubs = \App\Models\AssignmentGroup::whereIn('assignment_id', $groupIds)
+                    ->whereHas('members', fn ($q) => $q->whereKey($user->id))
+                    ->with('submission')
+                    ->get()
+                    ->map(fn ($g) => $g->submission)
+                    ->filter()
+                    ->keyBy('assignment_id');
+                $mySubs = $mySubs->union($groupSubs);
             }
         }
 

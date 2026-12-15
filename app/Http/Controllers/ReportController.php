@@ -55,16 +55,31 @@ class ReportController extends Controller
         $course->loadMissing('lecturer', 'syllabus');
 
         $grid = (new AttendanceService())->gridForCourse($course);
-        $grades = (new GradeCalculator())->forCourse($course);
+        $grades = (new GradeCalculator())->forCourse($course, $grid);
 
-        $meetings = $course->meetings()->with('materials')->get();
+        $meetings = $grid['meetings']->load('materials');
 
-        // Hadir & total tercatat per pertemuan (untuk BAP).
-        $records = Attendance::whereIn('meeting_id', $meetings->pluck('id'))->get(['meeting_id', 'status']);
-        $attByMeeting = $records->groupBy('meeting_id')->map(fn ($g) => [
-            'total' => $g->count(),
-            'hadir' => $g->where('status', 'hadir')->count(),
-        ]);
+        // Hadir & total tercatat per pertemuan (untuk BAP), dihitung langsung dari grid di memori.
+        $attByMeeting = collect();
+        foreach ($meetings as $m) {
+            $total = 0;
+            $hadir = 0;
+            foreach ($grid['students'] as $s) {
+                $status = $grid['matrix'][$s->id][$m->id] ?? null;
+                if ($status !== null) {
+                    $total++;
+                    if ($status === 'hadir') {
+                        $hadir++;
+                    }
+                }
+            }
+            if ($total > 0) {
+                $attByMeeting[$m->id] = [
+                    'total' => $total,
+                    'hadir' => $hadir,
+                ];
+            }
+        }
 
         // Rekap tugas & kuis: jumlah pengumpulan, sudah dinilai, rata-rata nilai.
         $assignments = $course->assignments()

@@ -13,6 +13,7 @@ use App\Services\GradingQueue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Smalot\PdfParser\Parser;
@@ -48,6 +49,8 @@ class AiController extends Controller
         try {
             $material->update(['summary' => $this->claude->summarize($text)]);
         } catch (Throwable $e) {
+            Log::warning('AI summarizeMaterial failed', ['material_id' => $material->id, 'error' => $e->getMessage()]);
+
             return back()->with('error', 'Gagal membuat ringkasan: '.$e->getMessage());
         }
 
@@ -74,11 +77,14 @@ class AiController extends Controller
             return back()->with('error', 'Fitur AI belum aktif. Atur provider & API key di Pengaturan → Integrasi AI.');
         }
 
-        // Kumpulkan teks dari materi PDF yang sudah ada di pertemuan ini sebagai konteks
+        // Kumpulkan teks dari materi PDF yang sudah ada di pertemuan ini sebagai konteks (maks 20.000 karakter)
         $sources = '';
         foreach ($meeting->materials as $m) {
+            if (mb_strlen($sources) >= 20000) {
+                break;
+            }
             if ($text = $this->extractPdfText($m)) {
-                $sources .= "\n\n=== {$m->title} ===\n".$text;
+                $sources .= "\n\n=== {$m->title} ===\n".mb_substr($text, 0, 20000);
             }
         }
 
@@ -96,6 +102,8 @@ class AiController extends Controller
                 'sources' => trim($sources) ?: null,
             ]);
         } catch (Throwable $e) {
+            Log::warning('AI generateMaterial failed', ['meeting_id' => $meeting->id, 'error' => $e->getMessage()]);
+
             return back()->with('error', 'Gagal membuat materi: '.$e->getMessage());
         }
 
@@ -159,6 +167,8 @@ class AiController extends Controller
         try {
             $questions = $this->claude->generateQuestions($text, $data['count']);
         } catch (Throwable $e) {
+            Log::warning('AI generateQuestions failed', ['assignment_id' => $assignment->id, 'error' => $e->getMessage()]);
+
             return back()->with('error', 'Gagal generate soal: '.$e->getMessage());
         }
 
@@ -191,6 +201,8 @@ class AiController extends Controller
 
             return response()->json(['ok' => true] + $result);
         } catch (Throwable $e) {
+            Log::warning('AI suggestSubmissionGrade failed', ['submission_id' => $submission->id, 'error' => $e->getMessage()]);
+
             return response()->json([
                 'ok' => false,
                 'message' => $e->getMessage(),
@@ -218,7 +230,7 @@ class AiController extends Controller
                 ->map(fn ($id) => (int) $id)
                 ->filter(fn ($id) => $id > 0)
                 ->unique()
-                ->take(200)
+                ->take(2000)
                 ->values()
                 ->all();
 
@@ -245,6 +257,7 @@ class AiController extends Controller
                 $graded = 1;
                 $score = $res['score'];
             } catch (Throwable $e) {
+                Log::warning('AI bulkGradeSubmissions (AJAX) skipped submission', ['submission_id' => $sub->id, 'error' => $e->getMessage()]);
                 $skipped = 1;
                 $errorMsg = $e->getMessage();
             }
@@ -284,6 +297,7 @@ class AiController extends Controller
         $processed = 0;
         $stoppedEarly = false;
         $lastError = null;
+        $instructionText = \App\Support\DocumentTextExtractor::extractAssignmentInstruction($assignment) ?? '';
 
         foreach ($ungraded as $sub) {
             if ($processed > 0 && microtime(true) >= $deadline) {
@@ -293,9 +307,10 @@ class AiController extends Controller
             $processed++;
             $sub->setRelation('assignment', $assignment);
             try {
-                $grader->gradeAndSaveSubmission($sub);
+                $grader->gradeAndSaveSubmission($sub, $instructionText);
                 $graded++;
             } catch (Throwable $e) {
+                Log::warning('AI bulkGradeSubmissions skipped submission', ['submission_id' => $sub->id, 'error' => $e->getMessage()]);
                 $skipped++;
                 $lastError = $e->getMessage();
             }
@@ -330,6 +345,8 @@ class AiController extends Controller
 
             return response()->json(['ok' => true] + $result);
         } catch (Throwable $e) {
+            Log::warning('AI suggestEssayGrades failed', ['submission_id' => $submission->id, 'error' => $e->getMessage()]);
+
             return response()->json([
                 'ok' => false,
                 'message' => $e->getMessage(),
@@ -357,7 +374,7 @@ class AiController extends Controller
                 ->map(fn ($id) => (int) $id)
                 ->filter(fn ($id) => $id > 0)
                 ->unique()
-                ->take(200)
+                ->take(2000)
                 ->values()
                 ->all();
 
@@ -523,13 +540,19 @@ class AiController extends Controller
         }
 
         $fullPath = Storage::disk('local')->path($material->path);
-        if (! is_file($fullPath)) {
+        if (! is_file($fullPath) || (@filesize($fullPath) ?: 0) > 15 * 1024 * 1024) {
             return null;
         }
 
-        $parser = new Parser;
-        $pdf = $parser->parseFile($fullPath);
+        try {
+            $parser = new Parser;
+            $pdf = $parser->parseFile($fullPath);
 
-        return $pdf->getText();
+            return $pdf->getText();
+        } catch (Throwable $e) {
+            Log::warning('AiController PDF extraction failed', ['material_id' => $material->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 }

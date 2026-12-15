@@ -55,7 +55,7 @@
     <a href="{{ route('courses.create') }}" class="btn btn-primary d-sm-none"><i class="ti ti-plus me-1"></i>Buat Kelas</a>
     @if ($activeCourses->isNotEmpty())
         <div class="dropdown">
-            <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="ti ti-speakerphone me-1"></i>Pengumuman</button>
+            <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'><i class="ti ti-speakerphone me-1"></i>Pengumuman</button>
             <div class="dropdown-menu">
                 @foreach ($activeCourses as $c)
                     <a class="dropdown-item" href="{{ route('announcements.index', ['course' => $c, 'compose' => 1]) }}">{{ $c->name }}@if ($c->class_name) — {{ $c->class_name }}@endif</a>
@@ -65,7 +65,7 @@
     @endif
     @if ($todayMeetings->isNotEmpty())
         <div class="dropdown">
-            <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="ti ti-qrcode me-1"></i>Absensi Hari Ini</button>
+            <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'><i class="ti ti-qrcode me-1"></i>Absensi Hari Ini</button>
             <div class="dropdown-menu">
                 @foreach ($todayMeetings as $m)
                     <a class="dropdown-item" href="{{ route('attendance.session', $m) }}">{{ $m->course->name }}@if ($m->course->class_name) ({{ $m->course->class_name }})@endif · P{{ $m->number }}</a>

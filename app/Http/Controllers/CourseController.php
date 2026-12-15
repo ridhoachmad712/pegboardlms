@@ -183,10 +183,19 @@ class CourseController extends Controller
                 ->whereIn('assignment_id', $studentAssignments->pluck('id'))
                 ->get()->keyBy('assignment_id');
 
-            foreach ($studentAssignments->where('mode', \App\Models\Assignment::MODE_KELOMPOK) as $assignment) {
-                if (! $studentSubmissions->has($assignment->id) && ($submission = $assignment->submissionFor($request->user()))) {
-                    $studentSubmissions->put($assignment->id, $submission);
-                }
+            $groupAssignmentIds = $studentAssignments
+                ->where('mode', \App\Models\Assignment::MODE_KELOMPOK)
+                ->pluck('id')
+                ->reject(fn ($id) => $studentSubmissions->has($id));
+            if ($groupAssignmentIds->isNotEmpty()) {
+                $groupSubmissions = \App\Models\AssignmentGroup::whereIn('assignment_id', $groupAssignmentIds)
+                    ->whereHas('members', fn ($q) => $q->whereKey($request->user()->id))
+                    ->with('submission')
+                    ->get()
+                    ->map(fn ($g) => $g->submission)
+                    ->filter()
+                    ->keyBy('assignment_id');
+                $studentSubmissions = $studentSubmissions->union($groupSubmissions);
             }
 
             $nextAssignment = $studentAssignments->first(fn ($assignment) => ! $studentSubmissions->has($assignment->id));
@@ -197,10 +206,12 @@ class CourseController extends Controller
             );
         }
 
+        $aiEnabled = $isDosen && app(\App\Services\AiGrader::class)->isAvailable();
+
         return view('courses.show', compact(
             'course', 'isDosen', 'readiness', 'myAttendance',
             'studentAssignments', 'studentSubmissions', 'nextAssignment', 'nextMeeting',
-            'activeMeetingId', 'activeAttendanceMeeting'
+            'activeMeetingId', 'activeAttendanceMeeting', 'aiEnabled'
         ));
     }
 
@@ -240,9 +251,25 @@ class CourseController extends Controller
     {
         $meetingsCount = $course->meetings->count();
         $enoughMeetings = $meetingsCount >= MeetingController::MAX_MEETINGS;
+        $studentsCount = $course->students_count ?? $course->students()->count();
+
+        if ($course->isCompleted() || ! $enoughMeetings) {
+            $weightTotal = (int) $course->gradeComponents()->sum('weight');
+            $weightOk = $weightTotal === 100;
+
+            return [
+                'meetings' => $meetingsCount,
+                'max_meetings' => MeetingController::MAX_MEETINGS,
+                'enough_meetings' => $enoughMeetings,
+                'all_graded' => false,
+                'weight_ok' => $weightOk,
+                'ungraded' => 0,
+                'students' => $studentsCount,
+                'can_complete' => false,
+            ];
+        }
 
         $data = $calc->forCourse($course);
-        $studentsCount = $course->students_count ?? $course->students()->count();
         $weightOk = $data['summary']['weight_total'] === 100 && $data['components']->isNotEmpty();
 
         $ungraded = 0;
@@ -338,6 +365,7 @@ class CourseController extends Controller
     public function regenerateJoinCode(Request $request, Course $course): RedirectResponse
     {
         $this->authorizeOwner($request, $course);
+        abort_if($course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
         $course->update(['join_code' => Course::generateJoinCode()]);
 
         return back()->with('status', 'Kode gabung diperbarui.');

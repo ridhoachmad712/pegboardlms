@@ -10,9 +10,10 @@
 @php($qCount = $assignment->questions->count())
 <form method="POST" action="{{ route('quizzes.submit', $assignment) }}" id="quiz-form" class="quiz-taking"
       data-autosave="quiz-{{ $assignment->id }}"
+      data-warn-unsaved
       data-confirm="Kumpulkan jawaban sekarang? Jawaban tidak dapat diubah setelah dikirim."
       x-data="{
-          ...quizTimer({{ is_null($secondsLeft) ? 'null' : max(0, (int) $secondsLeft) }}),
+          ...quizTimer({{ is_null($secondsLeft) ? 'null' : max(0, (int) $secondsLeft) }}, {{ $endsAt ? (int) $endsAt->timestamp * 1000 : 'null' }}, {{ (int) $assignment->id }}),
           singleMode: false,
           current: 0,
           total: {{ $qCount }},
@@ -124,7 +125,7 @@
 
         {{-- Kolom Kanan: Peta Nomor Soal --}}
         <div class="col-lg-4 col-xl-3">
-            <div class="card sticky-top" style="top:5.5rem;">
+            <div class="card sticky-top quiz-map-card">
                 <div class="card-header py-2"><h3 class="card-title mb-0">Peta Nomor Soal</h3></div>
                 <div class="card-body">
                     <div class="quiz-map-grid mb-3">
@@ -148,12 +149,13 @@
 
 @push('styles')
 <style>
-.quiz-timer-card{z-index:20;top:.75rem;}
+.quiz-timer-card{z-index:20;top:calc(var(--lms-topbar-h, 4.45rem) + 0.5rem);}
+.quiz-map-card{top:calc(var(--lms-topbar-h, 4.45rem) + 5.75rem);}
 .quiz-option{min-height:3rem;padding:.75rem;border:1px solid var(--tblr-border-color);border-radius:.65rem;cursor:pointer;overflow-wrap:anywhere;}
 .quiz-option:has(input:checked){border-color:var(--tblr-primary);background:rgba(var(--tblr-primary-rgb),.08);}
 @media(max-width:575.98px){
     body.student-mobile-ui .page-header{display:none;}
-    .quiz-timer-card{top:.5rem;}
+    .quiz-timer-card{top:calc(var(--lms-topbar-h, 3.85rem) + 0.35rem);}
     .quiz-timer-card .card-body{padding:.75rem;}
     .quiz-timer-card .btn{padding-left:.75rem;padding-right:.75rem;}
     .quiz-submit-card{position:sticky;z-index:20;bottom:calc(4.75rem + env(safe-area-inset-bottom));}
@@ -164,30 +166,45 @@
 
 @push('scripts')
 <script>
-function quizTimer(seconds) {
+function quizTimer(seconds, endsAtMs, assignmentId) {
     return {
         remaining: seconds,
+        targetMs: endsAtMs || (seconds !== null ? Date.now() + seconds * 1000 : null),
         display: '',
         start() {
-            if (this.remaining === null) return;
-            this.tick();
-            this._iv = setInterval(() => this.tick(), 1000);
+            if (this.remaining === null || this.targetMs === null) return;
+            this.sync();
+            this._iv = setInterval(() => this.sync(), 1000);
+            this._visHandler = () => {
+                if (!document.hidden) this.sync();
+            };
+            document.addEventListener('visibilitychange', this._visHandler);
         },
-        tick() {
+        sync() {
+            if (this.targetMs === null) return;
+            this.remaining = Math.max(0, Math.ceil((this.targetMs - Date.now()) / 1000));
             if (this.remaining <= 0) {
                 clearInterval(this._iv);
+                if (this._visHandler) document.removeEventListener('visibilitychange', this._visHandler);
                 this.display = '00:00';
-                // auto-submit sekali
+                // auto-submit sekali & bersihkan draft lokal
                 if (!this._submitted) {
                     this._submitted = true;
-                    document.getElementById('quiz-form').submit();
+                    try {
+                        localStorage.removeItem('lms-draft:quiz-' + assignmentId);
+                        localStorage.removeItem('lms-quiz-flags-' + assignmentId);
+                    } catch (e) {}
+                    var form = document.getElementById('quiz-form');
+                    if (form) {
+                        form.dataset.confirmed = '1';
+                        form.submit();
+                    }
                 }
                 return;
             }
             const m = Math.floor(this.remaining / 60);
             const s = this.remaining % 60;
             this.display = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-            this.remaining--;
         },
     };
 }
@@ -248,8 +265,9 @@ function quizTimer(seconds) {
     window.lmsQuizSync = update;
     form.addEventListener('input', function () { update(); });
     form.addEventListener('change', function () { update(); });
-    form.addEventListener('submit', function () {
-        try { localStorage.removeItem('lms-quiz-flags-{{ $assignment->id }}'); } catch (e) {}
+    form.addEventListener('submit', function (e) {
+        if (e.defaultPrevented) return;
+        try { localStorage.removeItem('lms-quiz-flags-{{ $assignment->id }}'); } catch (err) {}
     });
     update();
 })();

@@ -28,7 +28,7 @@
     .grading-preview iframe{width:100%;height:100%;border:0;display:block;}
     .grading-preview img{max-width:100%;max-height:100%;object-fit:contain;}
     .grading-text{white-space:pre-line;overflow:auto;height:100%;}
-    @media (min-width:1200px){.grading-panel{position:sticky;top:1rem;}}
+    @media (min-width:1200px){.grading-panel{position:sticky;top:calc(var(--lms-topbar-h, 4.45rem) + 0.5rem);}}
     @media (max-width:1199.98px){.grading-preview{height:65vh;min-height:320px;}}
 </style>
 @endpush
@@ -216,8 +216,9 @@
                                 </label>
                                 <input type="number" step="0.01" min="0" max="{{ $crit->max_points }}" id="rubric-{{ $crit->id }}"
                                        name="rubric[{{ $crit->id }}]" value="{{ old('rubric.'.$crit->id, $cs->points ?? '') }}"
-                                       class="form-control form-control-sm js-rubric js-first-input" style="max-width:90px" required>
+                                       class="form-control form-control-sm js-rubric js-first-input @error('rubric.'.$crit->id) is-invalid @enderror" style="max-width:90px" required>
                             </div>
+                            @error('rubric.'.$crit->id)<div class="invalid-feedback d-block mb-2">{{ $message }}</div>@enderror
                         @endforeach
                         <div class="text-end mb-3">Total: <strong id="rubric-total">0</strong> / {{ $assignment->max_score }}</div>
                     @else

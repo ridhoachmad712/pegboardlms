@@ -36,10 +36,12 @@
                     <th class="c" style="width:3%" title="Pertemuan {{ $m->number }}">P{{ $m->number }}</th>
                 @endforeach
                 <th class="c" style="width:7%">Hadir</th>
+                <th class="c" style="width:7%">Jumlah</th>
                 <th class="c" style="width:6%">%</th>
             </tr>
         </thead>
         <tbody>
+            @php($totalMeetings = $grid['total_meetings'] ?? $grid['meetings']->count())
             @forelse ($grid['students'] as $i => $s)
                 @php($sum = $grid['summary'][$s->id])
                 @php($low = ! is_null($sum['percent']) && $sum['percent'] < 75)
@@ -52,10 +54,11 @@
                         <td class="c">{{ $status ? ($L[$status] ?? '-') : '-' }}</td>
                     @endforeach
                     <td class="c">{{ $sum['hadir'] }}/{{ $sum['sessions'] }}</td>
+                    <td class="c">{{ $sum['recorded'] ?? 0 }}/{{ $totalMeetings }}</td>
                     <td class="c {{ $low ? 'low' : '' }}">{{ is_null($sum['percent']) ? '-' : $sum['percent'].'%' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="{{ 5 + $grid['meetings']->count() }}" class="c muted">Belum ada mahasiswa.</td></tr>
+                <tr><td colspan="{{ 6 + $grid['meetings']->count() }}" class="c muted">Belum ada mahasiswa.</td></tr>
             @endforelse
         </tbody>
     </table>
@@ -69,7 +72,7 @@
         <tr>
             <td style="width:60%"></td>
             <td>
-                Makassar, {{ now()->translatedFormat('d F Y') }}<br>Dosen Pengampu,<br><br><br><br>
+                {{ ! empty($institutionCity) ? $institutionCity.', ' : '' }}{{ now()->translatedFormat('d F Y') }}<br>Dosen Pengampu,<br><br><br><br>
                 <strong>{{ $course->lecturer->name }}</strong><br>NIP. {{ $course->lecturer->nim_nip ?: '—' }}
             </td>
         </tr>

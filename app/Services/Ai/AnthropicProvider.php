@@ -3,7 +3,9 @@
 namespace App\Services\Ai;
 
 use App\Models\Setting;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class AnthropicProvider implements AiProvider
@@ -64,28 +66,42 @@ class AnthropicProvider implements AiProvider
         }
 
         $response = null;
+        $lastConnError = null;
         for ($attempt = 0; $attempt < 2; $attempt++) {
             if ($attempt > 0) {
                 sleep((int) config('services.anthropic.retry_sleep_seconds', 2));
             }
-            $response = Http::withHeaders([
-                'x-api-key' => $this->key,
-                'anthropic-version' => $this->version,
-                'content-type' => 'application/json',
-            ])->connectTimeout(8)->timeout(25)->post($this->baseUrl.'/v1/messages', [
-                'model' => $this->model,
-                'max_tokens' => $maxTokens,
-                'system' => $system,
-                'messages' => [['role' => 'user', 'content' => $userContent]],
-            ]);
+            try {
+                $response = Http::withHeaders([
+                    'x-api-key' => $this->key,
+                    'anthropic-version' => $this->version,
+                    'content-type' => 'application/json',
+                ])->connectTimeout(6)->timeout(20)->post($this->baseUrl.'/v1/messages', [
+                    'model' => $this->model,
+                    'max_tokens' => $maxTokens,
+                    'system' => $system,
+                    'messages' => [['role' => 'user', 'content' => $userContent]],
+                ]);
+                $lastConnError = null;
+            } catch (ConnectionException $e) {
+                $lastConnError = $e->getMessage();
+                Log::warning('Anthropic connection timeout', ['model' => $this->model, 'attempt' => $attempt, 'error' => $lastConnError]);
 
-            if ($response->status() !== 429) {
+                continue;
+            }
+
+            if (! in_array($response->status(), [429, 503, 529], true)) {
                 break;
             }
         }
 
+        if (! $response) {
+            throw new RuntimeException('Koneksi ke Anthropic gagal/timeout: '.($lastConnError ?: 'unknown error'));
+        }
+
         if ($response->failed()) {
             $msg = $response->json('error.message') ?? $response->body();
+            Log::warning('Anthropic API failure', ['model' => $this->model, 'status' => $response->status(), 'message' => $msg]);
             throw new RuntimeException('Anthropic error ('.$response->status().'): '.$msg);
         }
 

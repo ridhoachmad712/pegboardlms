@@ -30,6 +30,7 @@ class DemoGuard
         'admin.students.bulkDestroy',
         'admin.students.bulkReset',
         'admin.students.resetPassword',
+        'enrollments.resetPassword',
         'admin.lecturers.issueCode',
         'admin.lecturers.activate',
         'admin.lecturers.destroy',

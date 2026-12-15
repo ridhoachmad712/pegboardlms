@@ -79,10 +79,13 @@ class DashboardController extends Controller
             ->orderByDesc('ungraded_count')
             ->get();
 
+        $todayStart = today()->toDateString();
+        $todayEnd = today()->endOfDay();
+
         // Pertemuan yang tanggalnya sudah tiba/lewat tapi belum ada sesi/kehadiran
         $needAttendance = $actionIds->isEmpty() ? collect() : Meeting::whereIn('course_id', $actionIds)
             ->whereNotNull('date')
-            ->whereDate('date', '<=', today())
+            ->where('date', '<=', $todayEnd)
             ->whereDoesntHave('attendances')
             ->whereDoesntHave('tokens')
             ->with('course')
@@ -91,7 +94,7 @@ class DashboardController extends Controller
 
         // Pertemuan hari ini (untuk quick action "Absensi Hari Ini")
         $todayMeetings = $actionIds->isEmpty() ? collect() : Meeting::whereIn('course_id', $actionIds)
-            ->whereDate('date', today())
+            ->whereBetween('date', [$todayStart, $todayEnd->toDateTimeString()])
             ->with('course')
             ->orderBy('number')
             ->get();
@@ -126,16 +129,23 @@ class DashboardController extends Controller
             ->get();
 
         $courseIds = $courses->pluck('id');
-        $submittedIds = $user->submissions()->pluck('assignment_id');
+        $assignmentIdsInCourses = $courseIds->isEmpty()
+            ? collect()
+            : Assignment::whereIn('course_id', $courseIds)->where('published', true)->pluck('id');
+        $submittedIds = $assignmentIdsInCourses->isEmpty()
+            ? collect()
+            : $user->submissions()->whereIn('assignment_id', $assignmentIdsInCourses)->pluck('assignment_id');
 
         // Tugas kelompok yang kelompoknya (kelompok si mahasiswa) sudah mengumpulkan
         // dianggap sudah dikumpulkan juga bagi mahasiswa ini.
-        $groupSubmittedIds = Assignment::whereIn('course_id', $courseIds)
-            ->where('mode', Assignment::MODE_KELOMPOK)
-            ->whereHas('groups', fn ($g) => $g
-                ->whereHas('members', fn ($m) => $m->whereKey($user->id))
-                ->has('submission'))
-            ->pluck('id');
+        $groupSubmittedIds = $courseIds->isEmpty()
+            ? collect()
+            : Assignment::whereIn('course_id', $courseIds)
+                ->where('mode', Assignment::MODE_KELOMPOK)
+                ->whereHas('groups', fn ($g) => $g
+                    ->whereHas('members', fn ($m) => $m->whereKey($user->id))
+                    ->has('submission'))
+                ->pluck('id');
         $submittedIds = $submittedIds->merge($groupSubmittedIds)->unique();
 
         // Tugas/kuis pending (belum dikumpulkan)
@@ -148,7 +158,7 @@ class DashboardController extends Controller
 
         // Pertemuan mendatang
         $upcomingMeetings = Meeting::whereIn('course_id', $courseIds)
-            ->whereDate('date', '>=', now()->toDateString())
+            ->where('date', '>=', today()->toDateString())
             ->with('course')
             ->orderBy('date')
             ->take(5)
@@ -175,7 +185,7 @@ class DashboardController extends Controller
             'unread' => $user->notifications()->unread()->count(),
         ];
 
-        $activity = $activityService->forStudent($user);
+        $activity = $activityService->forStudent($user, $courses);
 
         return view('dashboard.mahasiswa', compact(
             'courses', 'pending', 'upcomingMeetings', 'lowAttendance', 'stats', 'activity'

@@ -297,39 +297,54 @@ class QuizController extends Controller
         abort_unless($assignment->isInternalQuiz() && $assignment->published, 404);
         abort_if($assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
 
+        $data = $request->validate([
+            'answers' => ['nullable', 'array'],
+            'answers.*' => ['nullable', 'string', 'max:20000'],
+        ]);
+        $answers = $data['answers'] ?? []; // [question_id => value]
+
+        $expired = \Illuminate\Support\Facades\DB::transaction(function () use ($assignment, $user, $answers): bool {
+            $submission = $assignment->submissionFor($user);
+            abort_if(! $submission, 404);
+            $submission = Submission::whereKey($submission->id)->lockForUpdate()->firstOrFail();
+            abort_if($submission->submitted_at !== null, 403, 'Kuis sudah dikumpulkan.');
+
+            $endsAt = $assignment->duration_minutes && $submission->started_at
+                ? $submission->started_at->copy()->addMinutes($assignment->duration_minutes)
+                : null;
+
+            if ($endsAt && now()->greaterThan($endsAt->copy()->addSeconds(self::QUIZ_GRACE_SECONDS))) {
+                $this->finalizeExpiredQuiz($submission, $assignment, $endsAt);
+
+                return true;
+            }
+
+            foreach ($assignment->questions as $q) {
+                $value = $answers[$q->id] ?? null;
+                $score = null;
+
+                if ($q->isPg()) {
+                    $score = ($value !== null && $value === $q->correct_answer) ? $q->points : 0;
+                }
+
+                $submission->answers()->updateOrCreate(
+                    ['quiz_question_id' => $q->id],
+                    ['answer' => $value, 'score' => $score],
+                );
+            }
+
+            $submission->update(['submitted_at' => now()]);
+            $this->recalculateScore($submission->fresh('answers'), $assignment);
+
+            return false;
+        });
+
         $submission = $assignment->submissionFor($user);
-        abort_if(! $submission, 404);
-        abort_if($submission->submitted_at !== null, 403, 'Kuis sudah dikumpulkan.');
 
-        $endsAt = $assignment->duration_minutes && $submission->started_at
-            ? $submission->started_at->copy()->addMinutes($assignment->duration_minutes)
-            : null;
-
-        if ($endsAt && now()->greaterThan($endsAt->copy()->addSeconds(self::QUIZ_GRACE_SECONDS))) {
-            $this->finalizeExpiredQuiz($submission, $assignment, $endsAt);
-
+        if ($expired) {
             return redirect()->route('quizzes.review', $submission)
                 ->with('error', 'Waktu pengerjaan kuis telah habis. Jawaban yang dikirim melewati batas waktu tidak dapat diproses.');
         }
-
-        $answers = $request->input('answers', []); // [question_id => value]
-
-        foreach ($assignment->questions as $q) {
-            $value = $answers[$q->id] ?? null;
-            $score = null;
-
-            if ($q->isPg()) {
-                $score = ($value !== null && $value === $q->correct_answer) ? $q->points : 0;
-            }
-
-            $submission->answers()->updateOrCreate(
-                ['quiz_question_id' => $q->id],
-                ['answer' => $value, 'score' => $score],
-            );
-        }
-
-        $submission->update(['submitted_at' => now()]);
-        $this->recalculateScore($submission->fresh('answers'), $assignment);
 
         return redirect()->route('quizzes.review', $submission)
             ->with('status', 'Kuis berhasil dikumpulkan.');
@@ -366,6 +381,11 @@ class QuizController extends Controller
         $isDosen = $isDosen || (! $isOwnerStudent && Monitoring::allows($request, $assignment->course));
         abort_unless($isOwnerStudent || $isDosen, 403);
 
+        if (! $isDosen) {
+            abort_unless($assignment->published, 404);
+            abort_if(is_null($submission->submitted_at), 403, 'Kuis belum dikumpulkan.');
+        }
+
         $answers = $submission->answers->keyBy('quiz_question_id');
         $aiEnabled = $isDosen && ! Monitoring::active($request) && app(AiGrader::class)->isAvailable();
 
@@ -375,20 +395,30 @@ class QuizController extends Controller
     /** Dosen menilai jawaban esai. */
     public function gradeEssays(Request $request, Submission $submission): RedirectResponse
     {
-        $submission->load('assignment.course', 'assignment.questions');
+        $submission->load(['assignment.course', 'assignment.questions', 'answers.question']);
         $this->ensureCourseOwner($request, $submission->assignment->course);
         abort_unless($submission->assignment->isInternalQuiz(), 404);
 
-        $scores = $request->input('scores', []); // [answer_id => score]
+        $data = $request->validate([
+            'scores' => ['required', 'array'],
+            'scores.*' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        $scores = $data['scores']; // [answer_id => score]
 
-        foreach ($submission->answers as $answer) {
-            if (array_key_exists($answer->id, $scores) && $scores[$answer->id] !== null && $scores[$answer->id] !== '') {
-                $max = $answer->question->points;
-                $answer->update(['score' => min((float) $scores[$answer->id], $max)]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($submission, $scores): void {
+            foreach ($submission->answers as $answer) {
+                if (! $answer->question || $answer->question->isPg()) {
+                    continue;
+                }
+                if (array_key_exists($answer->id, $scores) && $scores[$answer->id] !== null && $scores[$answer->id] !== '') {
+                    $max = (float) $answer->question->points;
+                    $clamped = round(max(0.0, min((float) $scores[$answer->id], $max)), 2);
+                    $answer->update(['score' => $clamped]);
+                }
             }
-        }
 
-        $this->recalculateScore($submission->fresh('answers'), $submission->assignment);
+            $this->recalculateScore($submission->fresh('answers'), $submission->assignment);
+        });
 
         return back()->with('status', 'Nilai esai tersimpan.');
     }
@@ -407,38 +437,51 @@ class QuizController extends Controller
             'scores.*.max' => 'Nilai tidak boleh melebihi nilai maksimal kuis ('.$assignment->max_score.').',
         ]);
 
-        $studentIds = $assignment->course->students()->pluck('users.id')->map(fn ($id) => (int) $id)->all();
+        $students = $assignment->course->students()->get()->keyBy('id');
+        $existingSubmissions = $assignment->submissions()->get()->keyBy('user_id');
+        $notifications = [];
 
-        foreach (($data['scores'] ?? []) as $userId => $value) {
-            $userId = (int) $userId;
-            if (! in_array($userId, $studentIds, true)) {
-                continue;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($assignment, $data, $students, $existingSubmissions, &$notifications): void {
+            foreach (($data['scores'] ?? []) as $userId => $value) {
+                $userId = (int) $userId;
+                $student = $students->get($userId);
+                if (! $student) {
+                    continue;
+                }
+
+                if ($value === null || $value === '') {
+                    if ($existing = $existingSubmissions->get($userId)) {
+                        $existing->delete();
+                    }
+
+                    continue;
+                }
+
+                $submission = $existingSubmissions->get($userId)
+                    ?? $assignment->submissions()->make(['user_id' => $userId]);
+                $oldScore = $submission->exists ? (float) $submission->score : null;
+                $newScore = (float) $value;
+                $submission->fill([
+                    'score' => $newScore,
+                    'status' => 'ontime',
+                    'submitted_at' => $submission->submitted_at ?? now(),
+                ])->save();
+
+                if ($oldScore === null || $oldScore !== $newScore) {
+                    $notifications[] = $student;
+                }
             }
+        });
 
-            if ($value === null || $value === '') {
-                $assignment->submissions()->where('user_id', $userId)->delete();
-
-                continue;
-            }
-
-            $submission = $assignment->submissions()->firstOrNew(['user_id' => $userId]);
-            $oldScore = $submission->exists ? (float) $submission->score : null;
-            $newScore = (float) $value;
-            $submission->fill([
-                'score' => $newScore,
-                'status' => 'ontime',
-                'submitted_at' => $submission->submitted_at ?? now(),
-            ])->save();
-
-            if ($oldScore === null || $oldScore !== $newScore) {
-                Notifier::toUser(
-                    $userId,
-                    'grade',
-                    'Nilai kuis tersedia',
-                    $assignment->title.' telah dinilai: '.Grades::num($newScore),
-                    route('assignments.show', $assignment),
-                );
-            }
+        foreach ($notifications as $student) {
+            $newScore = (float) ($data['scores'][$student->id] ?? 0);
+            Notifier::toUser(
+                $student,
+                'grade',
+                'Nilai kuis tersedia',
+                $assignment->title.' telah dinilai: '.Grades::num($newScore),
+                route('assignments.show', $assignment),
+            );
         }
 
         return back()->with('status', 'Nilai kuis eksternal tersimpan.');

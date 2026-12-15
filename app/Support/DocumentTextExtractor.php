@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Assignment;
 use App\Models\Submission;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Smalot\PdfParser\Parser;
 use Throwable;
@@ -15,11 +16,20 @@ use ZipArchive;
  */
 class DocumentTextExtractor
 {
-    /** Batas ukuran berkas tunggal untuk pengiriman multimodal Base64 (12 MB). */
-    public const MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024;
+    /** Batas ukuran berkas tunggal untuk pengiriman multimodal Base64 (10 MB). */
+    public const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+    /** Batas ukuran gambar tunggal (4 MB — kompatibel dengan batas Anthropic). */
+    public const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+
+    /** Batas akumulasi ukuran seluruh lampiran biner dalam satu request (12 MB). */
+    public const MAX_TOTAL_ATTACHMENT_BYTES = 12 * 1024 * 1024;
 
     /** Batas jumlah lampiran visual (gambar / PDF scan) per pengumpulan. */
     public const MAX_ATTACHMENTS = 4;
+
+    /** Batas entri XML tak-terkompresi Office (anti ZIP bomb, 20 MB). */
+    private const MAX_OFFICE_XML_BYTES = 20 * 1024 * 1024;
 
     private const IMAGE_MIMES = [
         'jpg' => 'image/jpeg',
@@ -124,7 +134,7 @@ class DocumentTextExtractor
 
             // 3. Arsip ZIP -> ekstrak berkas dokumen/kode/gambar di dalamnya secara aman
             if ($ext === 'zip') {
-                $zipResult = self::extractZipBundle($fullPath, $label, $attachments);
+                $zipResult = self::extractZipBundle($fullPath, $label, $attachments, $unreadable);
                 if ($zipResult['text'] !== '' || $zipResult['attached'] > 0) {
                     if ($zipResult['text'] !== '') {
                         $parts[] = "=== {$label} ===\n".$zipResult['text'];
@@ -182,7 +192,9 @@ class DocumentTextExtractor
                 in_array($ext, self::TEXT_EXTENSIONS, true) => self::extractPlainText($fullPath),
                 default => null,
             };
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('DocumentTextExtractor failed', ['path' => $fullPath, 'ext' => $ext, 'error' => $e->getMessage()]);
+
             return null;
         }
 
@@ -216,9 +228,24 @@ class DocumentTextExtractor
             return false;
         }
 
-        if ($size > self::MAX_ATTACHMENT_BYTES) {
+        $singleLimit = str_starts_with($mimeType, 'image/')
+            ? self::MAX_IMAGE_BYTES
+            : self::MAX_ATTACHMENT_BYTES;
+
+        if ($size > $singleLimit) {
             $mb = round($size / 1048576, 1);
-            $unreadable[] = "{$label} [ukuran {$mb} MB melebihi batas baca AI 12 MB]";
+            $limitMb = round($singleLimit / 1048576, 1);
+            $unreadable[] = "{$label} [ukuran {$mb} MB melebihi batas baca AI {$limitMb} MB]";
+
+            return false;
+        }
+
+        $usedBytes = 0;
+        foreach ($attachments as $att) {
+            $usedBytes += (int) ($att['raw_bytes'] ?? (int) (strlen($att['data'] ?? '') * 3 / 4));
+        }
+        if ($usedBytes + $size > self::MAX_TOTAL_ATTACHMENT_BYTES) {
+            $unreadable[] = "{$label} [melewati total ukuran lampiran visual AI]";
 
             return false;
         }
@@ -235,6 +262,7 @@ class DocumentTextExtractor
             'data' => base64_encode($bytes),
             'filename' => $filename,
             'label' => $label,
+            'raw_bytes' => strlen($bytes),
         ];
 
         return true;
@@ -243,10 +271,11 @@ class DocumentTextExtractor
     /**
      * Ekstrak isi arsip ZIP dengan perlindungan ukuran & jumlah entri.
      *
-     * @param  list<array{mime_type: string, data: string, filename: string, label: string}>  $attachments
+     * @param  list<array{mime_type: string, data: string, filename: string, label: string, raw_bytes?: int}>  $attachments
+     * @param  list<string>  $unreadable
      * @return array{text: string, attached: int}
      */
-    private static function extractZipBundle(string $fullPath, string $zipLabel, array &$attachments): array
+    private static function extractZipBundle(string $fullPath, string $zipLabel, array &$attachments, array &$unreadable): array
     {
         $zip = new ZipArchive;
         if ($zip->open($fullPath) !== true) {
@@ -302,8 +331,7 @@ class DocumentTextExtractor
                     try {
                         file_put_contents($tmp, $raw);
                         if (isset(self::IMAGE_MIMES[$ext])) {
-                            $dummy = [];
-                            if (self::appendAttachment($attachments, $tmp, self::IMAGE_MIMES[$ext], $base, "{$zipLabel}: {$base}", $dummy)) {
+                            if (self::appendAttachment($attachments, $tmp, self::IMAGE_MIMES[$ext], $base, "{$zipLabel}: {$base}", $unreadable)) {
                                 $attached++;
                                 $processed++;
                             }
@@ -314,8 +342,7 @@ class DocumentTextExtractor
                                 $chunks[] = "[{$base}]\n".mb_substr($txt, 0, 10000);
                                 $processed++;
                             } else {
-                                $dummy = [];
-                                if (self::appendAttachment($attachments, $tmp, 'application/pdf', $base, "{$zipLabel}: {$base}", $dummy)) {
+                                if (self::appendAttachment($attachments, $tmp, 'application/pdf', $base, "{$zipLabel}: {$base}", $unreadable)) {
                                     $attached++;
                                     $processed++;
                                 }
@@ -358,6 +385,10 @@ class DocumentTextExtractor
         }
 
         try {
+            $stat = $zip->statName('word/document.xml');
+            if ($stat && ($stat['size'] ?? 0) > self::MAX_OFFICE_XML_BYTES) {
+                return null;
+            }
             $xml = $zip->getFromName('word/document.xml');
             if ($xml === false) {
                 return null;
@@ -395,6 +426,10 @@ class DocumentTextExtractor
             ksort($slideNames);
             $slides = [];
             foreach ($slideNames as $num => $name) {
+                $stat = $zip->statName($name);
+                if ($stat && ($stat['size'] ?? 0) > self::MAX_OFFICE_XML_BYTES) {
+                    continue;
+                }
                 $xml = $zip->getFromName($name);
                 if ($xml === false) {
                     continue;
@@ -421,7 +456,9 @@ class DocumentTextExtractor
 
         try {
             $shared = [];
-            if (($sharedXml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
+            $sharedStat = $zip->statName('xl/sharedStrings.xml');
+            if ((! $sharedStat || ($sharedStat['size'] ?? 0) <= self::MAX_OFFICE_XML_BYTES)
+                && ($sharedXml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
                 $dom = @simplexml_load_string($sharedXml);
                 if ($dom && isset($dom->si)) {
                     foreach ($dom->si as $si) {
@@ -449,6 +486,10 @@ class DocumentTextExtractor
 
             $out = [];
             foreach ($sheets as $num => $name) {
+                $sheetStat = $zip->statName($name);
+                if ($sheetStat && ($sheetStat['size'] ?? 0) > self::MAX_OFFICE_XML_BYTES) {
+                    continue;
+                }
                 $xml = $zip->getFromName($name);
                 $dom = $xml ? @simplexml_load_string($xml) : false;
                 if (! $dom || ! isset($dom->sheetData->row)) {
@@ -456,6 +497,9 @@ class DocumentTextExtractor
                 }
                 $rows = [];
                 foreach ($dom->sheetData->row as $row) {
+                    if (count($rows) >= 200) {
+                        break;
+                    }
                     $cells = [];
                     foreach ($row->c as $c) {
                         $type = (string) ($c['t'] ?? '');

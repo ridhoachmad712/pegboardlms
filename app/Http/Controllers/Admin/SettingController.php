@@ -19,8 +19,9 @@ class SettingController extends Controller
             'headerTitle' => Setting::get('header_title', config('app.name')),
             'hideHeaderTitle' => Setting::bool('hide_header_title', false),
             'themeColor' => Setting::get('theme_color', '#206bc4'),
+            'institutionCity' => Setting::get('institution_city', 'Makassar'),
             'emailEnabled' => Setting::bool('email_enabled', true),
-            'aiConfigured' => ! empty(config('services.anthropic.key')),
+            'aiConfigured' => app(\App\Services\AiService::class)->isConfigured(),
             'hasLogo' => (bool) Setting::get('logo_path'),
             'hasLogoDark' => (bool) Setting::get('logo_dark_path'),
             'logoHeight' => (int) (Setting::get('logo_height') ?: 32),
@@ -35,10 +36,11 @@ class SettingController extends Controller
             'header_title' => ['required', 'string', 'max:100'],
             'theme_color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'footer_text' => ['required', 'string', 'max:200'],
-            'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:1024'],
-            'logo_dark' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:1024'],
+            'institution_city' => ['nullable', 'string', 'max:100'],
+            'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
+            'logo_dark' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
             'logo_height' => ['required', 'integer', 'min:16', 'max:96'],
-            'favicon' => ['nullable', 'file', 'mimes:png,jpg,jpeg,svg,ico', 'max:512'],
+            'favicon' => ['nullable', 'file', 'mimes:png,jpg,jpeg,ico', 'max:512'],
         ]);
 
         Setting::put('app_name', $data['app_name']);
@@ -46,6 +48,7 @@ class SettingController extends Controller
         Setting::put('hide_header_title', $request->boolean('hide_header_title') ? '1' : '0');
         Setting::put('theme_color', strtolower($data['theme_color']));
         Setting::put('footer_text', $data['footer_text']);
+        Setting::put('institution_city', trim((string) ($data['institution_city'] ?? '')));
         Setting::put('email_enabled', $request->boolean('email_enabled') ? '1' : '0');
         Setting::put('logo_height', (string) $data['logo_height']);
 

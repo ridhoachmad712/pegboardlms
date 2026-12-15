@@ -109,6 +109,30 @@ class SubmissionController extends Controller
             $payload['file_path_2'] = $newPaths[1] ?? null;
         }
 
+        $isDuplicateGroupRace = false;
+        if ($group) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($assignment, $group, $payload, $user, &$oldPaths, &$isDuplicateGroupRace): void {
+                \App\Models\AssignmentGroup::whereKey($group->id)->lockForUpdate()->first();
+                $lockedExisting = $assignment->submissions()->where('assignment_group_id', $group->id)->first();
+                if ($lockedExisting) {
+                    abort_if($lockedExisting->isGraded(), 403, 'Tugas sudah dinilai, tidak bisa diubah.');
+                    $lockedExisting->update($payload);
+                    $isDuplicateGroupRace = true;
+                } else {
+                    $payload['user_id'] = $user->id;
+                    $payload['assignment_group_id'] = $group->id;
+                    $assignment->submissions()->create($payload);
+                }
+            });
+            if ($oldPaths) {
+                Storage::disk('local')->delete($oldPaths);
+            }
+
+            return back()->with('status', $isDuplicateGroupRace
+                ? 'Pengumpulan berhasil diperbarui.'
+                : 'Tugas kelompok dikumpulkan — terlihat oleh semua anggota.');
+        }
+
         if ($existing) {
             $existing->update($payload);
             Storage::disk('local')->delete($oldPaths);
@@ -117,12 +141,9 @@ class SubmissionController extends Controller
         }
 
         $payload['user_id'] = $user->id;
-        if ($group) {
-            $payload['assignment_group_id'] = $group->id;
-        }
         $assignment->submissions()->create($payload);
 
-        return back()->with('status', $group ? 'Tugas kelompok dikumpulkan — terlihat oleh semua anggota.' : 'Tugas berhasil dikumpulkan.');
+        return back()->with('status', 'Tugas berhasil dikumpulkan.');
     }
 
     /** Mahasiswa menghapus/membatalkan pengumpulannya sendiri (selama belum dinilai). */
@@ -263,7 +284,7 @@ class SubmissionController extends Controller
             $onlyUngraded = $request->boolean('ungraded');
             $target = $submission;
             if ($request->input('grading') === 'next') {
-                $target = GradingQueue::next(GradingQueue::for($assignment), $submission, $onlyUngraded);
+                $target = GradingQueue::next(GradingQueue::for($assignment, lightweight: true), $submission, $onlyUngraded);
                 if (! $target) {
                     return redirect()->route('grading.show', [$assignment, $submission, 'ungraded' => $onlyUngraded ? 1 : null])
                         ->with('status', $message.' Tidak ada lagi pengumpulan '.($onlyUngraded ? 'yang belum dinilai' : 'berikutnya').'.');
@@ -289,8 +310,22 @@ class SubmissionController extends Controller
         $path = $submission->filePath($slot);
         abort_unless($path && $disk->exists($path), 404);
 
-        // Disposisi "inline" → browser menampilkan (PDF/gambar), bukan mengunduh.
-        return $disk->response($path);
+        $mime = $disk->mimeType($path) ?: 'application/octet-stream';
+        $inlineAllowlist = ['application/pdf', 'text/plain', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+        if (! in_array($mime, $inlineAllowlist, true)) {
+            $ext = pathinfo($path, PATHINFO_EXTENSION);
+            $name = Str::slug($submission->assignment->title.'-'.$submission->student->name).'-berkas-'.$slot.($ext ? '.'.$ext : '');
+
+            return $disk->download($path, $name);
+        }
+
+        // Disposisi "inline" → browser menampilkan (PDF/gambar aman) dengan header sandbox.
+        return $disk->response($path, null, [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "sandbox; default-src 'none'",
+        ]);
     }
 
     public function download(Request $request, Submission $submission, int $slot = 1): StreamedResponse

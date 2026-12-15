@@ -4,8 +4,20 @@
 @section('page-pretitle', $assignment->course->name . ' · Kuis')
 @section('page-title', 'Review — ' . $assignment->title)
 
+@section('breadcrumb')
+    <li class="breadcrumb-item"><a href="{{ route('courses.index') }}">Kelas Saya</a></li>
+    <li class="breadcrumb-item"><a href="{{ route('courses.show', $assignment->course) }}">{{ $assignment->course->name }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ route('assignments.show', $assignment) }}">{{ \Illuminate\Support\Str::limit($assignment->title, 24) }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Review</li>
+@endsection
+
+@section('page-actions')
+    <a href="{{ route('assignments.show', $assignment) }}" class="btn"><i class="ti ti-arrow-left me-1"></i>Kembali ke kuis</a>
+@endsection
+
 @section('content')
 @php($hasEssay = $assignment->questions->contains(fn ($q) => ! $q->isPg()))
+@php($canGradeEssay = $isDosen && ! $assignment->course->isCompleted() && ! \App\Support\Monitoring::active())
 
 <div class="row justify-content-center">
     <div class="col-lg-9">
@@ -61,7 +73,7 @@
                                 <div class="text-secondary small">Jawaban {{ $isDosen ? 'mahasiswa' : 'Anda' }}:</div>
                                 <div class="border rounded p-2 content-prose" style="white-space:pre-line">{{ $ans?->answer ?: '(kosong)' }}</div>
                             </div>
-                            @if ($isDosen)
+                            @if ($canGradeEssay)
                                 <div class="row align-items-end g-2">
                                     <div class="col-auto">
                                         <label class="form-label">Skor (0–{{ $q->points }})</label>
@@ -81,7 +93,7 @@
                 </div>
             @endforeach
 
-            @if ($isDosen && $hasEssay)
+            @if ($canGradeEssay && $hasEssay)
                 <div class="card"><div class="card-body text-end">
                     <button class="btn btn-primary"><i class="ti ti-check me-1"></i>Simpan Nilai Esai</button>
                 </div></div>

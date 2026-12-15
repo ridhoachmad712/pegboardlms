@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 /** Kelompok pengerjaan sebuah tugas (bentuk kelompok). Satu kelompok = satu pengumpulan bersama. */
 #[Fillable(['assignment_id', 'name', 'created_by'])]
@@ -16,8 +17,13 @@ class AssignmentGroup extends Model
     protected static function booted(): void
     {
         static::deleting(function (AssignmentGroup $group) {
+            if ($sub = $group->submission()->first()) {
+                if ($paths = array_values($sub->filePaths())) {
+                    Storage::disk('local')->delete($paths);
+                }
+                $sub->delete();
+            }
             $group->members()->detach();
-            $group->submission()->delete();
         });
     }
 

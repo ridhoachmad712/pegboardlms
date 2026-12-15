@@ -21,6 +21,7 @@ class BackupController extends Controller
         File::ensureDirectoryExists($this->dir());
 
         $backups = collect(File::files($this->dir()))
+            ->filter(fn ($f) => preg_match('/\.(sqlite|sql|sql\.gz)$/i', $f->getFilename()) === 1)
             ->sortByDesc(fn ($f) => $f->getMTime())
             ->map(fn ($f) => [
                 'name' => $f->getFilename(),
@@ -34,15 +35,21 @@ class BackupController extends Controller
 
     public function run(): RedirectResponse
     {
-        Artisan::call('lms:backup-db');
+        $code = Artisan::call('lms:backup-db');
+        $out = trim(Artisan::output());
 
-        return back()->with('status', trim(Artisan::output()) ?: 'Backup dibuat.');
+        if ($code !== 0) {
+            return back()->with('error', $out ?: 'Backup database gagal.');
+        }
+
+        return back()->with('status', $out ?: 'Backup dibuat.');
     }
 
     public function download(string $name): BinaryFileResponse
     {
-        // Cegah path traversal: hanya nama berkas di folder backups
+        // Cegah path traversal: hanya nama berkas backup valid di folder backups
         $base = basename($name);
+        abort_unless(preg_match('/^[A-Za-z0-9._-]+\.(sqlite|sql|sql\.gz)$/i', $base) === 1, 404);
         $path = $this->dir().DIRECTORY_SEPARATOR.$base;
         abort_unless(is_file($path), 404);
 

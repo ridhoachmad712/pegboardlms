@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['user_id', 'name', 'code', 'class_name', 'join_code', 'semester', 'year', 'description', 'status', 'default_meeting_type'])]
 class Course extends Model
@@ -34,9 +35,37 @@ class Course extends Model
             for ($i = 0; $i < 6; $i++) {
                 $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
             }
-        } while (static::where('join_code', $code)->exists());
+        } while (static::withTrashed()->where('join_code', $code)->exists());
 
         return $code;
+    }
+
+    protected static function booted(): void
+    {
+        static::forceDeleting(function (Course $course) {
+            foreach ($course->meetings()->with('materials')->get() as $meeting) {
+                foreach ($meeting->materials as $material) {
+                    if ($material->path) {
+                        Storage::disk('local')->delete($material->path);
+                    }
+                }
+            }
+
+            foreach ($course->assignments()->with(['groups', 'submissions'])->get() as $assignment) {
+                foreach ($assignment->submissions as $sub) {
+                    if ($paths = array_values($sub->filePaths())) {
+                        Storage::disk('local')->delete($paths);
+                    }
+                }
+                $assignment->groups()->each(function (AssignmentGroup $group) {
+                    $group->members()->detach();
+                    $group->delete();
+                });
+                if ($assignment->instruction_file_path) {
+                    Storage::disk('local')->delete($assignment->instruction_file_path);
+                }
+            }
+        });
     }
 
     /** Dosen pengampu. */

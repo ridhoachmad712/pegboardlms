@@ -103,7 +103,8 @@
                 @else
                     <div class="d-flex flex-wrap gap-2 mb-2">
                         @foreach ($dist as $letter => $count)
-                            <span class="badge bg-{{ \App\Support\Grades::color($letter) }}-lt">{{ $letter }}: {{ $count }}</span>
+                            @php($badgeColor = match (strtoupper(substr($letter, 0, 1))) { 'A', 'B' => 'green', 'C' => 'yellow', default => 'red' })
+                            <span class="badge bg-{{ $badgeColor }}-lt">{{ $letter }}: {{ $count }}</span>
                         @endforeach
                     </div>
                     <div class="text-secondary small">Rata-rata <strong>{{ $summary['avg'] }}</strong> · Tertinggi <strong>{{ $summary['max'] }}</strong> · Terendah <strong>{{ $summary['min'] }}</strong></div>

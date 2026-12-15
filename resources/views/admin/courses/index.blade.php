@@ -50,7 +50,7 @@
         <div class="card-body"><x-empty-state icon="ti-books-off" title="Tidak ada kelas" description="Coba ubah filter atau kata kunci." /></div>
     @else
         <div class="table-responsive">
-            <table class="table table-vcenter card-table">
+            <table class="table table-vcenter card-table admin-table">
                 <thead><tr>
                     <th>Mata kuliah</th><th>Dosen</th><th>Periode</th>
                     <th class="text-center">Mahasiswa</th><th class="text-center">Pertemuan</th><th class="text-center">Tugas</th>
@@ -63,20 +63,20 @@
                                 <div class="fw-bold">{{ $c->name }}</div>
                                 <div class="small text-secondary">{{ $c->code }}@if ($c->class_name) · Kelas {{ $c->class_name }}@endif</div>
                             </td>
-                            <td>{{ $c->lecturer?->name ?? '—' }}</td>
-                            <td class="text-nowrap">{{ $c->semester }} {{ $c->year }}</td>
-                            <td class="text-center">{{ $c->students_count }}</td>
-                            <td class="text-center">{{ $c->meetings_count }}</td>
-                            <td class="text-center">{{ $c->assignments_count }}</td>
-                            <td><span class="badge bg-{{ $c->isCompleted() ? 'secondary' : 'green' }}-lt">{{ $c->isCompleted() ? 'Selesai' : 'Aktif' }}</span></td>
-                            <td class="text-end"><a href="{{ route('courses.show', $c) }}" class="btn btn-sm btn-primary"><i class="ti ti-eye me-1"></i>Pantau</a></td>
+                            <td data-label="Dosen">{{ $c->lecturer?->name ?? '—' }}</td>
+                            <td data-label="Periode" class="text-nowrap">{{ $c->semester }} {{ $c->year }}</td>
+                            <td data-label="Mhs" class="text-center">{{ $c->students_count }}</td>
+                            <td data-label="Pert." class="text-center">{{ $c->meetings_count }}</td>
+                            <td data-label="Tugas" class="text-center">{{ $c->assignments_count }}</td>
+                            <td data-label="Status"><span class="badge bg-{{ $c->isCompleted() ? 'secondary' : 'green' }}-lt">{{ $c->isCompleted() ? 'Selesai' : 'Aktif' }}</span></td>
+                            <td class="text-end admin-table-actions"><a href="{{ route('courses.show', $c) }}" class="btn btn-sm btn-primary"><i class="ti ti-eye me-1"></i>Pantau</a></td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
         @if ($courses->hasPages())
-            <div class="card-footer">{{ $courses->links() }}</div>
+            <div class="card-footer">{{ $courses->links('pagination.admin') }}</div>
         @endif
     @endif
 </div>

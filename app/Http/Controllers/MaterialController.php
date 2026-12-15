@@ -23,7 +23,7 @@ class MaterialController extends Controller
             'type' => ['required', 'in:file,link,video'],
             'file' => ['required_if:type,file', 'nullable', 'file', 'max:20480', // 20 MB
                 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx'],
-            'url' => ['required_unless:type,file', 'nullable', 'url', 'max:2048'],
+            'url' => ['required_unless:type,file', 'nullable', 'url:http,https', 'max:2048'],
         ], [
             'file.mimes' => 'Tipe berkas harus PDF, Word, PowerPoint, atau Excel.',
             'file.max' => 'Ukuran berkas maksimal 20 MB.',
@@ -39,7 +39,7 @@ class MaterialController extends Controller
             $path = $file->store('materials/'.$meeting->course_id, 'local');
 
             $attributes['path'] = $path;
-            $attributes['mime'] = $file->getClientMimeType();
+            $attributes['mime'] = $file->getMimeType() ?: 'application/octet-stream';
             $attributes['size'] = $file->getSize();
         } else {
             $attributes['url'] = $validated['url'];
@@ -58,7 +58,7 @@ class MaterialController extends Controller
         if ($material->isText()) {
             $rules['content'] = ['nullable', 'string'];
         } elseif (! $material->isFile()) {
-            $rules['url'] = ['required', 'url', 'max:2048'];
+            $rules['url'] = ['required', 'url:http,https', 'max:2048'];
         }
 
         $material->update($request->validate($rules));
@@ -78,8 +78,22 @@ class MaterialController extends Controller
         $disk = Storage::disk('local');
         abort_unless($disk->exists($material->path), 404, 'Berkas tidak ditemukan.');
 
-        // response() memakai disposisi "inline" sehingga browser menampilkan, bukan mengunduh.
-        return $disk->response($material->path, null, ['Content-Type' => $material->mime ?: 'application/pdf']);
+        $mime = $disk->mimeType($material->path) ?: ($material->mime ?: 'application/octet-stream');
+        $inlineAllowlist = ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+        if (! in_array($mime, $inlineAllowlist, true)) {
+            $ext = pathinfo($material->path, PATHINFO_EXTENSION);
+            $filename = Str::slug($material->title).($ext ? '.'.$ext : '');
+
+            return $disk->download($material->path, $filename);
+        }
+
+        // response() memakai disposisi "inline" hanya untuk PDF/gambar aman dengan header sandbox.
+        return $disk->response($material->path, null, [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "sandbox; default-src 'none'",
+        ]);
     }
 
     public function download(Request $request, Material $material): StreamedResponse|RedirectResponse

@@ -31,6 +31,7 @@ class AttendanceController extends Controller
         $isDosen = $request->user()->isDosen();
         $focusMeeting = null;
         if (! $isDosen) {
+            $grid['meetings']->load(['tokens' => fn ($q) => $q->where('expires_at', '>', now())]);
             $focusMeeting = $grid['meetings']->first(fn (Meeting $meeting) => $meeting->attendanceOpen())
                 ?? $grid['meetings']->first(fn (Meeting $meeting) => $meeting->date?->isToday());
         }
@@ -50,8 +51,10 @@ class AttendanceController extends Controller
         $this->ensureCourseOwner($request, $meeting->course);
 
         // Selama jendela terjadwal terbuka, pastikan token otomatis tersedia (QR/kode langsung siap).
-        // Admin yang memantau hanya melihat; jangan membuat token baru.
-        $token = Monitoring::active($request) ? $meeting->activeToken() : $meeting->ensureActiveToken();
+        // Admin yang memantau atau kelas selesai hanya melihat; jangan membuat token baru.
+        $token = (Monitoring::active($request) || $meeting->course->isCompleted())
+            ? $meeting->activeToken()
+            : $meeting->ensureActiveToken();
         $qr = null;
         if ($token && $meeting->isTatapMuka()) {
             $url = route('attendance.attend', $token->token);
@@ -141,6 +144,7 @@ class AttendanceController extends Controller
         $meeting->loadMissing('course');
 
         abort_unless($meeting->isMandiri(), 404);
+        abort_if($meeting->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
         abort_unless(
             $user->isMahasiswa() && $meeting->course->students()->whereKey($user->id)->exists(),
             403,
@@ -175,6 +179,10 @@ class AttendanceController extends Controller
 
         $meeting = $record->meeting()->with('course')->first();
 
+        if ($meeting && $meeting->course->isCompleted()) {
+            return view('attendance.attend', ['ok' => false, 'message' => 'Kelas ini sudah selesai (read-only).', 'meeting' => $meeting]);
+        }
+
         if ($meeting && $meeting->isMandiri()) {
             return view('attendance.attend', ['ok' => false, 'message' => 'Pertemuan ini memakai swa-presensi — gunakan tombol "Tandai Hadir" di halaman kelas.', 'meeting' => $meeting]);
         }
@@ -207,16 +215,24 @@ class AttendanceController extends Controller
 
         $statuses = $request->input('statuses', []); // [user_id => status]
         $enrolledIds = $meeting->course->students()->pluck('users.id')->all();
+        $existingByUser = $meeting->attendances()->get()->keyBy('user_id');
 
-        foreach ($statuses as $userId => $status) {
-            if (! in_array((int) $userId, $enrolledIds, true) || ! in_array($status, Attendance::STATUSES, true)) {
-                continue;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($meeting, $statuses, $enrolledIds, $existingByUser): void {
+            foreach ($statuses as $userId => $status) {
+                $uid = (int) $userId;
+                if (! in_array($uid, $enrolledIds, true) || ! in_array($status, Attendance::STATUSES, true)) {
+                    continue;
+                }
+                $existing = $existingByUser->get($uid);
+                if ($existing && $existing->status === $status) {
+                    continue;
+                }
+                Attendance::updateOrCreate(
+                    ['meeting_id' => $meeting->id, 'user_id' => $uid],
+                    ['status' => $status, 'method' => 'manual'],
+                );
             }
-            Attendance::updateOrCreate(
-                ['meeting_id' => $meeting->id, 'user_id' => $userId],
-                ['status' => $status, 'method' => 'manual'],
-            );
-        }
+        });
 
         return back()->with('status', 'Kehadiran diperbarui.');
     }
@@ -275,23 +291,25 @@ class AttendanceController extends Controller
 
         $enrolledIds = $meeting->course->students()->pluck('users.id')->all();
 
-        if ($data['scope'] === 'empty') {
-            $existingIds = $meeting->attendances()->pluck('user_id')->all();
-            $targets = array_diff($enrolledIds, $existingIds);
-            foreach ($targets as $uid) {
-                Attendance::updateOrCreate(
-                    ['meeting_id' => $meeting->id, 'user_id' => $uid],
-                    ['status' => $data['status'], 'method' => 'manual'],
-                );
+        \Illuminate\Support\Facades\DB::transaction(function () use ($meeting, $data, $enrolledIds): void {
+            if ($data['scope'] === 'empty') {
+                $existingIds = $meeting->attendances()->pluck('user_id')->all();
+                $targets = array_diff($enrolledIds, $existingIds);
+                foreach ($targets as $uid) {
+                    Attendance::updateOrCreate(
+                        ['meeting_id' => $meeting->id, 'user_id' => $uid],
+                        ['status' => $data['status'], 'method' => 'manual'],
+                    );
+                }
+            } else {
+                foreach ($enrolledIds as $uid) {
+                    Attendance::updateOrCreate(
+                        ['meeting_id' => $meeting->id, 'user_id' => $uid],
+                        ['status' => $data['status'], 'method' => 'manual'],
+                    );
+                }
             }
-        } else {
-            foreach ($enrolledIds as $uid) {
-                Attendance::updateOrCreate(
-                    ['meeting_id' => $meeting->id, 'user_id' => $uid],
-                    ['status' => $data['status'], 'method' => 'manual'],
-                );
-            }
-        }
+        });
 
         $grid = $service->gridForCourse($meeting->course);
 

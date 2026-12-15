@@ -336,7 +336,7 @@
                                         @foreach ($course->meetings as $mItem)
                                             <button type="button" class="lms-chapter-item"
                                                     :class="{ 'active': activeId === {{ $mItem->id }} }"
-                                                    @click="activeId = {{ $mItem->id }}; showAll = false">
+                                                    @click="activeId = {{ $mItem->id }}; showAll = false; $nextTick(() => { if (window.innerWidth < 992 && $refs.meetingDetail) $refs.meetingDetail.scrollIntoView({ behavior: 'smooth', block: 'start' }); })">
                                                 <span class="v3-meet-num">{{ $mItem->number }}</span>
                                                 <span class="min-w-0 flex-fill">
                                                     <span class="d-block fw-semibold small line-clamp-1">{{ $mItem->topic }}</span>
@@ -353,7 +353,7 @@
                             </div>
 
                             {{-- Kolom Kanan: Panel Pertemuan Terpilih (atau Semua saat showAll) --}}
-                            <div :class="showAll ? 'col-12' : 'col-12 col-lg-8 col-xl-9'">
+                            <div x-ref="meetingDetail" style="scroll-margin-top:5rem;" :class="showAll ? 'col-12' : 'col-12 col-lg-8 col-xl-9'">
                                 <div x-show="showAll" x-cloak class="mb-2 d-flex justify-content-end">
                                     <button type="button" class="btn btn-sm" @click="showAll = false">
                                         <i class="ti ti-layout-dashboard me-1"></i>Kembali ke tampilan fokus
@@ -878,21 +878,7 @@
 
 @endif
 
-{{-- Modal preview materi (PDF) — tersedia untuk dosen & mahasiswa --}}
-<div class="modal modal-blur fade" id="modal-preview" tabindex="-1">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title text-truncate" id="preview-title">Preview Materi</h5>
-                <a href="#" id="preview-download" class="btn btn-sm ms-auto"><i class="ti ti-download me-1"></i>Unduh</a>
-                <button type="button" class="btn-close ms-2" data-bs-dismiss="modal" aria-label="Tutup"></button>
-            </div>
-            <div class="modal-body p-0" style="height:80vh">
-                <iframe id="preview-frame" src="" title="Preview materi" style="width:100%;height:100%;border:0"></iframe>
-            </div>
-        </div>
-    </div>
-</div>
+@include('partials._preview-modal', ['defaultTitle' => 'Preview Materi'])
 @endsection
 
 @push('styles')
@@ -905,24 +891,6 @@
 
 @push('scripts')
 <script>
-    // Preview materi: isi iframe modal dari tombol yang diklik.
-    (function () {
-        var modal = document.getElementById('modal-preview');
-        if (!modal) return; // cukup elemen modal-nya; event show.bs.modal dipicu Tabler saat dibuka
-        var frame = document.getElementById('preview-frame');
-        var titleEl = document.getElementById('preview-title');
-        var dl = document.getElementById('preview-download');
-        modal.addEventListener('show.bs.modal', function (e) {
-            var btn = e.relatedTarget;
-            if (!btn) return;
-            frame.src = btn.getAttribute('data-preview-url') || '';
-            titleEl.textContent = btn.getAttribute('data-preview-title') || 'Preview Materi';
-            if (dl) dl.setAttribute('href', btn.getAttribute('data-download-url') || '#');
-        });
-        // Hentikan pemuatan saat modal ditutup.
-        modal.addEventListener('hidden.bs.modal', function () { frame.src = ''; });
-    })();
-
     // Modal salin pertemuan: isi action form & label pertemuan yang dipilih.
     (function () {
         var modal = document.getElementById('modal-duplicate-meeting');

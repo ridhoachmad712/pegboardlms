@@ -108,7 +108,7 @@
     .admin-header-actions .btn{font-size:.75rem;padding:.5rem .65rem}
     .admin-header-actions .btn-icon{padding:.5rem}
     .admin-desktop-nav{display:none}
-    .admin-bottom-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:1030;padding:.4rem .5rem calc(.4rem + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--lms-surface,#fff) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--lms-border,rgba(15,23,42,.08));box-shadow:0 -4px 20px rgba(15,23,42,.06)}
+    .admin-bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:1030;padding:.4rem .5rem calc(.4rem + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--lms-surface,#fff) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--lms-border,rgba(15,23,42,.08));box-shadow:0 -4px 20px rgba(15,23,42,.06)}
     .admin-bottom-nav .admin-nav-link{display:flex;flex-direction:column;gap:.15rem;padding:.4rem .1rem;font-size:.68rem;min-height:3.1rem}
     .admin-bottom-nav i,.admin-bottom-nav .hl-icon{font-size:1.32rem;width:1.32rem;height:1.32rem}
     .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-bottom:1rem}

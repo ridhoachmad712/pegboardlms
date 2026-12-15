@@ -15,17 +15,24 @@
             <div class="card mb-3">
                 <div class="card-body">
                     <div class="text-secondary small">{{ $allGraded ? 'Nilai akhir' : 'Progres penilaian' }}</div>
-                    @php($finalVal = $row['final'] ?? 0)
-                    @php($finalColor = \App\Support\Grades::scoreColor($finalVal))
-                    <div class="d-flex align-items-end gap-3 mt-1">
-                        <div class="h1 display-6 mb-0 num score-text-{{ $finalColor }}">{{ \App\Support\Grades::num($finalVal) }}</div>
-                        @if($allGraded)
-                            @php($letter = $row['letter'] ?? '-')
-                            <span class="badge bg-{{ $finalColor }}-lt fs-3 mb-2">{{ $letter }}</span>
-                        @else
-                            <span class="text-secondary mb-2">sementara</span>
-                        @endif
-                    </div>
+                    @if ($gradedCount === 0)
+                        <div class="d-flex align-items-end gap-3 mt-1">
+                            <div class="h1 display-6 mb-0 num text-secondary">—</div>
+                            <span class="text-secondary mb-2">belum ada komponen dinilai</span>
+                        </div>
+                    @else
+                        @php($finalVal = $row['final'] ?? 0)
+                        @php($finalColor = \App\Support\Grades::scoreColor($finalVal))
+                        <div class="d-flex align-items-end gap-3 mt-1">
+                            <div class="h1 display-6 mb-0 num score-text-{{ $finalColor }}">{{ \App\Support\Grades::num($finalVal) }}</div>
+                            @if($allGraded)
+                                @php($letter = $row['letter'] ?? '-')
+                                <span class="badge bg-{{ $finalColor }}-lt fs-3 mb-2">{{ $letter }}</span>
+                            @else
+                                <span class="text-secondary mb-2">sementara</span>
+                            @endif
+                        </div>
+                    @endif
                     <div class="progress progress-sm mt-3"><div class="progress-bar" style="width:{{ $components->count() ? ($gradedCount / $components->count() * 100) : 0 }}%"></div></div>
                     <div class="small text-secondary mt-1">{{ $gradedCount }} dari {{ $components->count() }} komponen sudah dinilai</div>
                 </div>

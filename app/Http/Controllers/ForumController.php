@@ -32,6 +32,7 @@ class ForumController extends Controller
     public function storeThread(Request $request, Course $course): RedirectResponse
     {
         $this->ensureCourseAccess($request, $course);
+        abort_if($course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
 
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -59,6 +60,7 @@ class ForumController extends Controller
     {
         $thread->load('course');
         $this->ensureCourseAccess($request, $thread->course);
+        abort_if($thread->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
 
         $data = $request->validate([
             'content' => ['required', 'string'],
@@ -73,7 +75,7 @@ class ForumController extends Controller
         if ($thread->user_id !== $request->user()->id) {
             Notifier::toUser(
                 $thread->user_id,
-                'forum_reply',
+                'forum',
                 'Balasan baru di diskusi Anda',
                 'Pada: '.$thread->title,
                 route('forum.show', $thread),
@@ -140,6 +142,8 @@ class ForumController extends Controller
     /** Penulis konten atau dosen pemilik kelas boleh menghapus. */
     private function authorizeAuthorOrOwner(Request $request, Course $course, int $authorId): void
     {
+        $this->ensureCourseAccess($request, $course);
+        abort_if($course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
         $user = $request->user();
         $isOwner = $user->isDosen() && $course->user_id === $user->id;
         abort_unless($authorId === $user->id || $isOwner, 403);

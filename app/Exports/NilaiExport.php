@@ -42,7 +42,7 @@ class NilaiExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSize
     {
         $rows = [];
         foreach ($this->data['rows'] as $row) {
-            $line = [$row['student']->nim_nip, $row['student']->name];
+            $line = [$this->safeCell($row['student']->nim_nip), $this->safeCell($row['student']->name)];
             foreach ($this->data['components'] as $c) {
                 $line[] = $row['components'][$c->id] ?? '';
             }
@@ -54,12 +54,23 @@ class NilaiExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSize
         return $rows;
     }
 
+    private function safeCell(?string $value): string
+    {
+        $str = (string) ($value ?? '');
+        if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$str;
+        }
+
+        return $str;
+    }
+
     public function styles(Worksheet $sheet): array
     {
-        $sheet->getStyle('1:1')->getFill()
+        $range = 'A1:'.$sheet->getHighestColumn().'1';
+        $sheet->getStyle($range)->getFill()
             ->setFillType(Fill::FILL_SOLID)
             ->getStartColor()->setRGB('206BC4');
-        $sheet->getStyle('1:1')->getFont()->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle($range)->getFont()->getColor()->setRGB('FFFFFF');
 
         return [
             1 => ['font' => ['bold' => true]],

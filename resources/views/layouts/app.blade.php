@@ -182,7 +182,7 @@
 
                         {{-- Notification bell dropdown --}}
                         <div class="dropdown">
-                            <a href="#" class="lms-topbar__btn" data-bs-toggle="dropdown" tabindex="-1" aria-label="Notifikasi">
+                            <button type="button" class="lms-topbar__btn border-0" data-bs-toggle="dropdown" aria-label="Notifikasi">
                                 <i class="ti ti-bell"></i>
                                 <span id="nav-bell-badge"
                                       data-count-url="{{ route('notifications.count') }}"
@@ -191,7 +191,7 @@
                                           'd-none' => ($navUnreadCount ?? 0) < 1,
                                       ])
                                       style="top:2px;right:2px;font-size:.58rem;padding:.18em .4em;">{{ ($navUnreadCount ?? 0) > 9 ? '9+' : ($navUnreadCount ?? 0) }}</span>
-                            </a>
+                            </button>
                             <div class="dropdown-menu dropdown-menu-end dropdown-menu-card" style="width:min(340px, 92vw);">
                                 <div class="card border-0 shadow-none">
                                     <div class="card-header d-flex align-items-center py-2 px-3">
@@ -326,7 +326,7 @@
         @php($mobileUnread = $navUnreadCount ?? 0)
         <button class="mobile-bottom-nav__item {{ $navMoreActive ? 'active' : '' }}" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobile-more-menu" aria-controls="mobile-more-menu" aria-current="{{ $navMoreActive ? 'page' : 'false' }}">
             <x-icon name="menu" :active="$navMoreActive" /><span>Lainnya</span>
-            @if ($mobileUnread)<span class="mobile-bottom-nav__badge">{{ $mobileUnread > 99 ? '99+' : $mobileUnread }}</span>@endif
+            <span class="mobile-bottom-nav__badge {{ $mobileUnread ? '' : 'd-none' }}">{{ $mobileUnread > 99 ? '99+' : $mobileUnread }}</span>
         </button>
     </nav>
 

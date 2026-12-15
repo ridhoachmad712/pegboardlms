@@ -184,7 +184,7 @@
                 <strong>_____________________</strong><br>NIP.
             </td>
             <td style="width:50%">
-                Makassar, {{ $generatedAt->translatedFormat('d F Y') }}<br>Dosen Pengampu,<br><br><br><br>
+                {{ ! empty($institutionCity) ? $institutionCity.', ' : '' }}{{ $generatedAt->translatedFormat('d F Y') }}<br>Dosen Pengampu,<br><br><br><br>
                 <strong>{{ $course->lecturer->name }}</strong><br>NIP. {{ $course->lecturer->nim_nip ?: '—' }}
             </td>
         </tr>

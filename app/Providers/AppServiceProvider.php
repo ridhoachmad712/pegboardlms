@@ -52,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
         View::share('logoHeight', (int) (\App\Models\Setting::get('logo_height') ?: 32));
         View::share('faviconUrl', $favicon ? Storage::url($favicon) : asset('favicon.svg'));
         View::share('footerText', \App\Models\Setting::get('footer_text', 'Prodi Manajemen · Fakultas Ekonomi dan Bisnis · UNM'));
+        View::share('institutionCity', \App\Models\Setting::get('institution_city', 'Makassar'));
 
         // Status integrasi AI (untuk menyembunyikan tombol AI bila dinonaktifkan)
         View::share('aiEnabled', \App\Models\Setting::bool('ai_enabled', true));
@@ -65,17 +66,26 @@ class AppServiceProvider extends ServiceProvider
             default => 'Selamat malam',
         });
 
-        // Logo sebagai data URI untuk kop PDF (hanya raster — SVG tidak didukung dompdf)
-        $logoData = null;
-        if ($logo) {
-            $abs = Storage::disk('public')->path($logo);
-            $ext = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
-            if (is_file($abs) && in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'])) {
-                $mime = $ext === 'jpg' ? 'jpeg' : $ext;
-                $logoData = 'data:image/'.$mime.';base64,'.base64_encode(file_get_contents($abs));
+        // Logo sebagai data URI hanya dihitung saat merender PDF (hindari disk I/O pada request biasa)
+        View::composer(['exports.*', 'reports.pdf', 'syllabus.pdf'], function ($view) use ($logo) {
+            static $cachedLogo = null;
+            static $cachedLogoPath = null;
+
+            if ($cachedLogoPath !== $logo) {
+                $cachedLogoPath = $logo;
+                $cachedLogo = null;
+                if ($logo) {
+                    $abs = Storage::disk('public')->path($logo);
+                    $ext = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
+                    if (is_file($abs) && in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'])) {
+                        $mime = $ext === 'jpg' ? 'jpeg' : $ext;
+                        $cachedLogo = 'data:image/'.$mime.';base64,'.base64_encode((string) file_get_contents($abs));
+                    }
+                }
             }
-        }
-        View::share('logoData', $logoData);
+
+            $view->with('logoData', $cachedLogo);
+        });
 
         // Lonceng notifikasi pada layout utama
         View::composer('layouts.app', function ($view) {

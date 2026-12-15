@@ -18,12 +18,12 @@
 @section('page-actions')
     <div class="btn-list">
         <a href="{{ route('forum.index', $thread->course) }}" class="btn"><i class="ti ti-arrow-left me-1"></i>Forum</a>
-        @if (auth()->user()->isDosen() && $thread->course->user_id === auth()->id())
+        @if (! $thread->course->isCompleted() && auth()->user()->isDosen() && $thread->course->user_id === auth()->id())
             <form method="POST" action="{{ route('forum.pin', $thread) }}">@csrf @method('PATCH')
                 <button class="btn"><i class="ti ti-pin me-1"></i>{{ $thread->pinned ? 'Lepas sematan' : 'Sematkan' }}</button>
             </form>
         @endif
-        @if ($thread->user_id === auth()->id() || (auth()->user()->isDosen() && $thread->course->user_id === auth()->id()))
+        @if (! $thread->course->isCompleted() && ($thread->user_id === auth()->id() || (auth()->user()->isDosen() && $thread->course->user_id === auth()->id())))
             <form method="POST" action="{{ route('forum.threads.destroy', $thread) }}" data-confirm="Hapus diskusi ini?">@csrf @method('DELETE')
                 <button class="btn btn-danger"><i class="ti ti-trash"></i></button>
             </form>
@@ -59,12 +59,12 @@
                             @if ($thread->updated_at->gt($thread->created_at))<span class="ms-1">· disunting</span>@endif
                         </div>
                     </div>
-                    @if ($thread->user_id === auth()->id() || $isOwner)
+                    @if (! $course->isCompleted() && ($thread->user_id === auth()->id() || $isOwner))
                         <button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" @click="edit = ! edit" title="Edit diskusi" aria-label="Edit diskusi"><i class="ti ti-pencil"></i></button>
                     @endif
                 </div>
                 <div x-show="!edit" class="content-prose" style="white-space:pre-line">{{ $thread->content }}</div>
-                @if ($thread->user_id === auth()->id() || $isOwner)
+                @if (! $course->isCompleted() && ($thread->user_id === auth()->id() || $isOwner))
                     <form x-show="edit" x-cloak method="POST" action="{{ route('forum.threads.update', $thread) }}" class="mt-2">
                         @csrf @method('PUT')
                         <label class="form-label required">Judul</label>
@@ -83,7 +83,7 @@
         {{-- Balasan --}}
         <h4 class="mb-2">{{ $thread->replies->count() }} Balasan</h4>
         @foreach ($thread->replies as $reply)
-            @php($canEditReply = $reply->user_id === auth()->id() || $isOwner)
+            @php($canEditReply = ! $course->isCompleted() && ($reply->user_id === auth()->id() || $isOwner))
             <div class="card mb-2" x-data="{ edit: false }">
                 <div class="card-body">
                     <div class="d-flex align-items-center mb-1">
@@ -114,6 +114,7 @@
         @endforeach
 
         {{-- Form balas --}}
+        @unless ($course->isCompleted())
         <form class="card mt-3" method="POST" action="{{ route('forum.replies.store', $thread) }}">
             @csrf
             <div class="card-body">
@@ -122,6 +123,7 @@
                 <button class="btn btn-primary w-100 w-md-auto"><i class="ti ti-send me-1"></i>Kirim Balasan</button>
             </div>
         </form>
+        @endunless
     </div>
 </div>
 @endsection

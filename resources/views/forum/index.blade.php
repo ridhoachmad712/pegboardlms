@@ -3,13 +3,17 @@
 @section('title', 'Forum')
 
 @section('hero-actions')
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-thread"><i class="ti ti-plus me-1"></i>Diskusi Baru</button>
+    @unless ($course->isCompleted())
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-thread"><i class="ti ti-plus me-1"></i>Diskusi Baru</button>
+    @endunless
 @endsection
 
 @section('content')
 @include('courses._hero')
 
-<button class="btn btn-primary w-100 mb-3 d-md-none" data-bs-toggle="modal" data-bs-target="#modal-thread"><i class="ti ti-plus me-1"></i>Diskusi Baru</button>
+@if (auth()->user()->isMahasiswa() && ! $course->isCompleted())
+    <button class="btn btn-primary w-100 mb-3 d-md-none" data-bs-toggle="modal" data-bs-target="#modal-thread"><i class="ti ti-plus me-1"></i>Diskusi Baru</button>
+@endif
 
 <div class="row justify-content-center">
     <div class="col-lg-9">
@@ -29,13 +33,16 @@
         @empty
             <div class="card"><div class="card-body">
                 <x-empty-state icon="ti-messages" title="Belum ada diskusi" description="Mulai diskusi pertama di kelas ini.">
-                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-thread"><i class="ti ti-plus me-1"></i>Diskusi Baru</button>
+                    @unless ($course->isCompleted())
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-thread"><i class="ti ti-plus me-1"></i>Diskusi Baru</button>
+                    @endunless
                 </x-empty-state>
             </div></div>
         @endforelse
     </div>
 </div>
 
+@unless ($course->isCompleted())
 <div class="modal modal-blur fade" id="modal-thread" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content" method="POST" action="{{ route('forum.threads.store', $course) }}">
@@ -49,4 +56,5 @@
         </form>
     </div>
 </div>
+@endunless
 @endsection

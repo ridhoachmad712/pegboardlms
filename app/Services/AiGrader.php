@@ -27,7 +27,7 @@ class AiGrader
      *
      * @return array{score: float, rubric: array<int, float>, feedback: string, warnings: list<string>}
      */
-    public function suggestForSubmission(Submission $submission): array
+    public function suggestForSubmission(Submission $submission, ?string $instructionText = null): array
     {
         $submission->loadMissing(['assignment.course', 'assignment.rubricCriteria']);
         $assignment = $submission->assignment;
@@ -65,7 +65,7 @@ class AiGrader
             'course' => $assignment->course->name,
             'title' => $assignment->title,
             'description' => $assignment->description,
-            'instruction_text' => DocumentTextExtractor::extractAssignmentInstruction($assignment),
+            'instruction_text' => $instructionText ?? DocumentTextExtractor::extractAssignmentInstruction($assignment),
             'grading_guide' => $assignment->grading_guide,
             'max_score' => (float) $assignment->max_score,
             'is_late' => $isLate,
@@ -87,9 +87,9 @@ class AiGrader
      *
      * @return array{score: float, warnings: list<string>}
      */
-    public function gradeAndSaveSubmission(Submission $submission): array
+    public function gradeAndSaveSubmission(Submission $submission, ?string $instructionText = null): array
     {
-        $suggestion = $this->suggestForSubmission($submission);
+        $suggestion = $this->suggestForSubmission($submission, $instructionText);
         $assignment = $submission->assignment;
 
         $feedback = $suggestion['feedback'];

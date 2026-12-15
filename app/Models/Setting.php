@@ -5,11 +5,14 @@ namespace App\Models;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 
 #[Fillable(['key', 'value'])]
 class Setting extends Model
 {
+    private const CACHE_KEY = 'lms.settings.all';
+
     /** @var array<string,string>|null */
     protected static ?array $cache = null;
 
@@ -17,9 +20,13 @@ class Setting extends Model
     {
         if (static::$cache === null) {
             try {
-                static::$cache = static::pluck('value', 'key')->all();
-            } catch (\Throwable $e) {
-                static::$cache = [];
+                static::$cache = Cache::remember(self::CACHE_KEY, 300, fn () => static::pluck('value', 'key')->all());
+            } catch (\Throwable) {
+                try {
+                    static::$cache = static::pluck('value', 'key')->all();
+                } catch (\Throwable) {
+                    static::$cache = [];
+                }
             }
         }
 
@@ -29,7 +36,16 @@ class Setting extends Model
     public static function put(string $key, ?string $value): void
     {
         static::updateOrCreate(['key' => $key], ['value' => $value]);
+        static::flushCache();
+    }
+
+    public static function flushCache(): void
+    {
         static::$cache = null;
+        try {
+            Cache::forget(self::CACHE_KEY);
+        } catch (\Throwable) {
+        }
     }
 
     /** Kunci rahasia (mis. API key AI) yang disimpan terenkripsi dengan APP_KEY. */

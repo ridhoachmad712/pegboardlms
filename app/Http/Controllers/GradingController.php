@@ -23,7 +23,7 @@ class GradingController extends Controller
         abort_if($assignment->isQuiz(), 404);
 
         $onlyUngraded = $request->boolean('ungraded');
-        $queue = GradingQueue::for($assignment);
+        $queue = GradingQueue::for($assignment, lightweight: true);
 
         if ($queue->isEmpty()) {
             return redirect()->route('assignments.show', $assignment)->with('error', 'Belum ada pengumpulan untuk dinilai.');
@@ -31,11 +31,15 @@ class GradingController extends Controller
 
         if ($submission) {
             abort_unless($submission->assignment_id === $assignment->id, 404);
-            $submission = $queue->firstWhere('id', $submission->id);
+            $activeId = $submission->id;
         } else {
             // Tanpa pilihan: mulai dari yang pertama belum dinilai.
-            $submission = $queue->first(fn (Submission $s) => ! $s->isGraded()) ?? $queue->first();
+            $activeId = ($queue->first(fn (Submission $s) => ! $s->isGraded()) ?? $queue->first())->id;
         }
+
+        $submission = $assignment->submissions()
+            ->with($assignment->isGroup() ? ['student', 'group.members', 'rubricScores'] : ['student', 'rubricScores'])
+            ->findOrFail($activeId);
 
         $position = $queue->search(fn (Submission $s) => $s->id === $submission->id) + 1;
 

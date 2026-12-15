@@ -33,7 +33,7 @@ class GradeController extends Controller
 
         // 7 komponen standar dibuat otomatis saat kelas belum punya komponen
         // (bobot 0 dulu; dosen tinggal atur bobot & hapus yang tak perlu).
-        if (! $course->isCompleted() && $course->gradeComponents()->doesntExist()) {
+        if (! \App\Support\Monitoring::active($request) && ! $course->isCompleted() && $course->gradeComponents()->doesntExist()) {
             $this->seedStandardComponents($course);
         }
 
@@ -76,33 +76,35 @@ class GradeController extends Controller
         $componentIds = $course->gradeComponents()->pluck('id')->all();
         $studentIds = $course->students()->pluck('users.id')->all();
 
-        // Semua komponen boleh diisi manual. Untuk komponen otomatis, nilai yang
-        // diisi menjadi OVERRIDE (mengalahkan hitungan); dikosongkan = kembali otomatis.
-        foreach ((array) $request->input('scores', []) as $cid => $perStudent) {
-            $cid = (int) $cid;
-            if (! in_array($cid, $componentIds) || ! is_array($perStudent)) {
-                continue;
-            }
-
-            foreach ($perStudent as $uid => $val) {
-                $uid = (int) $uid;
-                if (! in_array($uid, $studentIds)) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($request, $componentIds, $studentIds): void {
+            // Semua komponen boleh diisi manual. Untuk komponen otomatis, nilai yang
+            // diisi menjadi OVERRIDE (mengalahkan hitungan); dikosongkan = kembali otomatis.
+            foreach ((array) $request->input('scores', []) as $cid => $perStudent) {
+                $cid = (int) $cid;
+                if (! in_array($cid, $componentIds) || ! is_array($perStudent)) {
                     continue;
                 }
 
-                $val = trim((string) $val);
-                if ($val === '') {
-                    GradeScore::where('grade_component_id', $cid)->where('user_id', $uid)->delete();
+                foreach ($perStudent as $uid => $val) {
+                    $uid = (int) $uid;
+                    if (! in_array($uid, $studentIds)) {
+                        continue;
+                    }
 
-                    continue;
+                    $val = trim((string) $val);
+                    if ($val === '') {
+                        GradeScore::where('grade_component_id', $cid)->where('user_id', $uid)->delete();
+
+                        continue;
+                    }
+
+                    GradeScore::updateOrCreate(
+                        ['grade_component_id' => $cid, 'user_id' => $uid],
+                        ['score' => max(0, min(100, (float) $val))],
+                    );
                 }
-
-                GradeScore::updateOrCreate(
-                    ['grade_component_id' => $cid, 'user_id' => $uid],
-                    ['score' => max(0, min(100, (float) $val))],
-                );
             }
-        }
+        });
 
         return back()->with('status', 'Nilai manual tersimpan.');
     }

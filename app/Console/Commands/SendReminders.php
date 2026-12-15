@@ -54,21 +54,34 @@ class SendReminders extends Command
                 continue;
             }
 
-            // Notifikasi in-app (lonceng) untuk semua yang belum mengumpulkan
-            foreach ($pending as $student) {
+            $link = route('assignments.show', $assignment);
+            $alreadyRemindedIds = \App\Models\Notification::where('type', 'reminder')
+                ->where('link', $link)
+                ->where('created_at', '>=', today()->startOfDay())
+                ->whereIn('user_id', $pending->pluck('id'))
+                ->pluck('user_id')
+                ->flip();
+
+            $toRemind = $pending->reject(fn ($student) => $alreadyRemindedIds->has($student->id));
+            if ($toRemind->isEmpty()) {
+                continue;
+            }
+
+            // Notifikasi in-app (lonceng) untuk semua yang belum mengumpulkan & belum diingatkan hari ini
+            foreach ($toRemind as $student) {
                 Notifier::toUser(
-                    $student->id,
+                    $student,
                     'reminder',
                     'Pengingat: tugas berakhir besok',
                     $assignment->title.' — '.$assignment->course->name.'. Segera kumpulkan sebelum deadline.',
-                    route('assignments.show', $assignment),
+                    $link,
                 );
             }
-            $inApp += $pending->count();
+            $inApp += $toRemind->count();
 
             // Email hanya bila diaktifkan & mahasiswa tidak menonaktifkan email
             if ($emailEnabled) {
-                $recipients = $pending->where('email_notifications', true);
+                $recipients = $toRemind->where('email_notifications', true);
                 if ($recipients->isNotEmpty()) {
                     Notification::send($recipients, new ReminderTugas($assignment));
                     $email += $recipients->count();

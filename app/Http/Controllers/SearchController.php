@@ -43,11 +43,11 @@ class SearchController extends Controller
         $q = trim((string) $request->query('q', ''));
         $user = $request->user();
 
-        if ($q === '') {
+        if ($q === '' || mb_strlen($q) < 2) {
             return response()->json(['results' => []]);
         }
 
-        $res = $this->runScopedSearch($user, $q, 'all', null, 4);
+        $res = $this->runScopedSearch($user, $q, 'all', null, 4, quickMode: true);
         $items = [];
 
         foreach ($res['courses'] as $c) {
@@ -101,7 +101,7 @@ class SearchController extends Controller
         return response()->json(['results' => array_slice($items, 0, 12)]);
     }
 
-    private function runScopedSearch(User $user, string $q, string $type, ?int $courseId, int $limit): array
+    private function runScopedSearch(User $user, string $q, string $type, ?int $courseId, int $limit, bool $quickMode = false): array
     {
         $courses = collect();
         $assignments = collect();
@@ -119,38 +119,56 @@ class SearchController extends Controller
         $like = '%'.$q.'%';
 
         $scopedCourseQuery = (clone $courseQuery)->when($courseId, fn ($query) => $query->whereKey($courseId));
-        $courses = (clone $scopedCourseQuery)
-            ->when($type !== 'all' && $type !== 'courses', fn ($query) => $query->whereRaw('1 = 0'))
-            ->where(fn ($x) => $x->where('name', 'like', $like)->orWhere('code', 'like', $like))
-            ->limit($limit)->get();
+        if ($type === 'all' || $type === 'courses') {
+            $courses = (clone $scopedCourseQuery)
+                ->where(fn ($x) => $x->where('name', 'like', $like)->orWhere('code', 'like', $like))
+                ->limit($limit)->get();
+        }
 
         $courseIds = (clone $scopedCourseQuery)->pluck('courses.id');
+        if ($courseIds->isEmpty()) {
+            return compact('courses', 'assignments', 'students', 'materials', 'meetings', 'announcements', 'threads');
+        }
 
-        $assignments = Assignment::whereIn('course_id', $courseIds)
-            ->when(! $user->isDosen(), fn ($query) => $query->where('published', true))
-            ->when($type !== 'all' && $type !== 'assignments', fn ($query) => $query->whereRaw('1 = 0'))
-            ->where('title', 'like', $like)
-            ->with('course')
-            ->limit($limit)->get();
+        if ($type === 'all' || $type === 'assignments') {
+            $assignments = Assignment::whereIn('course_id', $courseIds)
+                ->when(! $user->isDosen(), fn ($query) => $query->where('published', true))
+                ->where('title', 'like', $like)
+                ->with('course')
+                ->limit($limit)->get();
+        }
 
-        $meetings = Meeting::whereIn('course_id', $courseIds)
-            ->when($type !== 'all' && $type !== 'meetings', fn ($query) => $query->whereRaw('1 = 0'))
-            ->where(fn ($query) => $query->where('topic', 'like', $like)->orWhere('description', 'like', $like))
-            ->with('course')->limit($limit)->get();
+        if ($type === 'all' || $type === 'meetings') {
+            $meetings = Meeting::whereIn('course_id', $courseIds)
+                ->where(function ($query) use ($like, $quickMode) {
+                    $query->where('topic', 'like', $like);
+                    if (! $quickMode) {
+                        $query->orWhere('description', 'like', $like);
+                    }
+                })
+                ->with('course')->limit($limit)->get();
+        }
 
-        $materials = Material::whereHas('meeting', fn ($query) => $query->whereIn('course_id', $courseIds)
-            ->when(! $user->isDosen(), fn ($query) => $query->where(fn ($d) => $d->whereNull('date')->orWhereDate('date', '<=', today()))))
-            ->when($type !== 'all' && $type !== 'materials', fn ($query) => $query->whereRaw('1 = 0'))
-            ->where(fn ($query) => $query->where('title', 'like', $like)->orWhere('content', 'like', $like))
-            ->with('meeting.course')->limit($limit)->get();
+        if ($type === 'all' || $type === 'materials') {
+            $todayEnd = today()->endOfDay();
+            $materials = Material::whereHas('meeting', fn ($query) => $query->whereIn('course_id', $courseIds)
+                ->when(! $user->isDosen(), fn ($query) => $query->where(fn ($d) => $d->whereNull('date')->orWhere('date', '<=', $todayEnd))))
+                ->where(function ($query) use ($like, $quickMode) {
+                    $query->where('title', 'like', $like);
+                    if (! $quickMode) {
+                        $query->orWhere('content', 'like', $like);
+                    }
+                })
+                ->with('meeting.course')->limit($limit)->get();
+        }
 
-        if ($type === 'all' || $type === 'announcements') {
+        if (! $quickMode && ($type === 'all' || $type === 'announcements')) {
             $announcements = Announcement::whereIn('course_id', $courseIds)
                 ->where(fn ($query) => $query->where('title', 'like', $like)->orWhere('content', 'like', $like))
                 ->with('course')->limit($limit)->get();
         }
 
-        if ($type === 'all' || $type === 'forum') {
+        if (! $quickMode && ($type === 'all' || $type === 'forum')) {
             $threads = ForumThread::whereIn('course_id', $courseIds)
                 ->where(fn ($query) => $query->where('title', 'like', $like)->orWhere('content', 'like', $like))
                 ->with('course')->limit($limit)->get();

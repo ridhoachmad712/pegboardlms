@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable(['course_id', 'number', 'topic', 'type', 'location', 'date', 'attend_opens_at', 'attend_closes_at', 'description'])]
@@ -18,6 +19,17 @@ class Meeting extends Model
 
     public const TYPE_TATAP_MUKA = 'tatap_muka';
     public const TYPE_MANDIRI = 'mandiri';
+
+    protected static function booted(): void
+    {
+        static::deleting(function (Meeting $meeting) {
+            foreach ($meeting->materials()->get() as $material) {
+                if ($material->path) {
+                    Storage::disk('local')->delete($material->path);
+                }
+            }
+        });
+    }
 
     protected function casts(): array
     {

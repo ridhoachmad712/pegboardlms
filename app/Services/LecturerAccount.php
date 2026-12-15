@@ -83,7 +83,7 @@ class LecturerAccount
             if ($account->id === $admin->id) {
                 throw ValidationException::withMessages(['lecturer' => 'Anda tidak dapat menghapus akun Anda sendiri.']);
             }
-            if ($account->teachingCourses()->exists()) {
+            if ($account->teachingCourses()->withTrashed()->exists()) {
                 throw ValidationException::withMessages([
                     'lecturer' => 'Dosen ini masih memiliki kelas. Nonaktifkan akun, atau hapus/pindahkan kelasnya terlebih dahulu.',
                 ]);

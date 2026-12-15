@@ -20,10 +20,12 @@ class AssignmentGroupController extends Controller
     {
         $assignment->load('course');
         $this->ensureCourseAccess($request, $assignment->course);
+        abort_if($assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
         abort_unless($assignment->isGroup() && ! $assignment->isQuiz(), 404);
 
         $user = $request->user();
         $isDosen = $this->isOwnerDosen($user, $assignment);
+        abort_if(! $isDosen && ! $assignment->published, 404);
 
         $data = $request->validate([
             'members' => ['nullable', 'array'],
@@ -64,6 +66,8 @@ class AssignmentGroupController extends Controller
     {
         $assignment = $group->assignment()->with('course')->first();
         $this->ensureCourseAccess($request, $assignment->course);
+        abort_if($assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
+        abort_if(! $this->isOwnerDosen($request->user(), $assignment) && ! $assignment->published, 404);
         $this->ensureUnlocked($group);
         $this->authorizeManage($request, $group, $assignment);
 
@@ -90,6 +94,7 @@ class AssignmentGroupController extends Controller
     {
         $assignment = $group->assignment()->with('course')->first();
         $this->ensureCourseAccess($request, $assignment->course);
+        abort_if($assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
         $this->ensureUnlocked($group);
 
         $user = $request->user();
@@ -114,6 +119,7 @@ class AssignmentGroupController extends Controller
     {
         $assignment = $group->assignment()->with('course')->first();
         $this->ensureCourseAccess($request, $assignment->course);
+        abort_if($assignment->course->isCompleted(), 403, 'Kelas ini sudah selesai (read-only).');
         $this->ensureUnlocked($group);
 
         $user = $request->user();

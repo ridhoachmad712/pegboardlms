@@ -255,7 +255,8 @@
                                         @endforeach
                                     </div>
                                 @endif
-                                <div class="lms-dropzone" :class="{ 'is-dragover': drag }" @dragover.prevent="drag = true" @dragleave.prevent="drag = false" @drop.prevent="drag = false">
+                                <div class="lms-dropzone" :class="{ 'is-dragover': drag }" @dragover.prevent="drag = true" @dragleave.prevent="drag = false"
+                                     @drop.prevent="drag = false; if ($event.dataTransfer && $event.dataTransfer.files && $event.dataTransfer.files.length) { const dt = new DataTransfer(); Array.from($event.dataTransfer.files).slice(0, 2).forEach(f => dt.items.add(f)); $refs.fileInput.files = dt.files; pick(dt.files); }">
                                     <input type="file" name="files[]" multiple x-ref="fileInput"
                                            accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png,.zip"
                                            class="lms-dropzone-input @error('files') is-invalid @enderror @error('files.*') is-invalid @enderror"

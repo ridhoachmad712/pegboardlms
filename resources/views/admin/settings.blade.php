@@ -54,6 +54,11 @@
                             <input type="text" name="footer_text" class="form-control" value="{{ old('footer_text', $footerText) }}" maxlength="200" required>
                             <small class="form-hint">Tampil di footer setiap halaman &amp; sebagai kop pada ekspor PDF (rekap nilai, silabus).</small>
                         </div>
+                        <div class="mb-3">
+                            <label class="form-label">Kota Institusi (Ekspor PDF)</label>
+                            <input type="text" name="institution_city" class="form-control" value="{{ old('institution_city', $institutionCity ?? 'Makassar') }}" maxlength="100" placeholder="Mis. Makassar">
+                            <small class="form-hint">Dipakai pada tempat &amp; tanggal tanda tangan dokumen PDF (absensi, nilai, laporan).</small>
+                        </div>
                     </div>
 
                     {{-- ===================== TAMPILAN & LOGO ===================== --}}
@@ -78,10 +83,10 @@
                                 <div class="d-flex align-items-center gap-3 mb-2">
                                     <span class="avatar avatar-md rounded" style="background-image:url('{{ $logoUrl }}');background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#ffffff;border:1px solid var(--tblr-border-color)"></span>
                                     <div class="flex-fill">
-                                        <input type="file" name="logo" class="form-control" accept=".png,.jpg,.jpeg,.webp,.svg">
+                                        <input type="file" name="logo" class="form-control" accept=".png,.jpg,.jpeg,.webp">
                                     </div>
                                 </div>
-                                <small class="form-hint">Dipakai pada tema terang &amp; halaman login. PNG/JPG/WEBP/SVG, maks 1 MB. Kosongkan untuk tetap memakai yang sekarang.</small>
+                                <small class="form-hint">Dipakai pada tema terang &amp; halaman login. PNG/JPG/WEBP, maks 1 MB. Kosongkan untuk tetap memakai yang sekarang.</small>
                                 @if ($hasLogo)
                                     <label class="form-check mt-2">
                                         <input type="checkbox" name="remove_logo" value="1" class="form-check-input">
@@ -115,7 +120,7 @@
                             <input type="range" name="logo_height" class="form-range" min="16" max="96" step="2"
                                    value="{{ old('logo_height', $logoHeight) }}"
                                    oninput="document.getElementById('logo_height_val').textContent=this.value">
-                            <small class="form-hint">Tinggi logo pada navbar atas &amp; halaman login. Default 32 px.</small>
+                            <small class="form-hint">Tinggi logo pada halaman login (navbar atas menjaga maks 28 px agar tetap proporsional). Default 32 px.</small>
                         </div>
 
                         <div class="mb-3">
@@ -123,10 +128,10 @@
                             <div class="d-flex align-items-center gap-3 mb-2">
                                 <span class="avatar avatar-sm rounded" style="background-image:url('{{ $faviconUrl }}');background-size:contain;background-repeat:no-repeat;background-position:center;background-color:var(--tblr-bg-surface-secondary)"></span>
                                 <div class="flex-fill">
-                                    <input type="file" name="favicon" class="form-control" accept=".png,.jpg,.jpeg,.svg,.ico">
+                                    <input type="file" name="favicon" class="form-control" accept=".png,.jpg,.jpeg,.ico">
                                 </div>
                             </div>
-                            <small class="form-hint">PNG/SVG/ICO, maks 512 KB. Idealnya bujur sangkar (mis. 64×64).</small>
+                            <small class="form-hint">PNG/JPG/ICO, maks 512 KB. Idealnya bujur sangkar (mis. 64×64).</small>
                             @if ($hasFavicon)
                                 <label class="form-check mt-2">
                                     <input type="checkbox" name="remove_favicon" value="1" class="form-check-input">
@@ -148,9 +153,9 @@
                         <div>
                             <span class="text-secondary">Status Integrasi AI:</span>
                             @if ($aiConfigured)
-                                <span class="badge bg-green-lt">Aktif</span>
+                                <span class="badge bg-green-lt">Aktif</span> <small class="text-secondary">— <a href="{{ route('admin.ai.edit') }}">kelola di Integrasi AI</a></small>
                             @else
-                                <span class="badge bg-secondary-lt">Nonaktif</span> <small class="text-secondary">— isi <code>ANTHROPIC_API_KEY</code> di <code>.env</code></small>
+                                <span class="badge bg-secondary-lt">Nonaktif</span> <small class="text-secondary">— atur provider &amp; API key di <a href="{{ route('admin.ai.edit') }}">Integrasi AI</a></small>
                             @endif
                         </div>
                     </div>
@@ -168,15 +173,16 @@
 @push('scripts')
 <script>
     // Jika ada field wajib yang kosong di tab non-aktif, buka tabnya agar pesan validasi terlihat.
-    (function () {
+    document.addEventListener('DOMContentLoaded', function () {
+        var bs = window.bootstrap || (window.tabler && (window.tabler.bootstrap || window.tabler));
         var form = document.querySelector('form[data-warn-unsaved]');
-        if (!form || !window.bootstrap) return;
+        if (!form || !bs || !bs.Tab) return;
         form.addEventListener('invalid', function (e) {
             var pane = e.target.closest('.tab-pane');
             if (!pane || pane.classList.contains('active')) return;
             var trigger = document.querySelector('[data-bs-toggle="tab"][href="#' + pane.id + '"]');
-            if (trigger) bootstrap.Tab.getOrCreateInstance(trigger).show();
+            if (trigger) bs.Tab.getOrCreateInstance(trigger).show();
         }, true);
-    })();
+    });
 </script>
 @endpush

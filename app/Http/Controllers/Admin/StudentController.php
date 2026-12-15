@@ -120,6 +120,7 @@ class StudentController extends Controller
     public function bulkDestroy(Request $request): RedirectResponse
     {
         $ids = $this->selectedStudentIds($request);
+        $this->cleanupStudentFiles($ids);
         $count = User::whereIn('id', $ids)->delete();
 
         return back()->with('status', "$count akun mahasiswa dihapus.");
@@ -128,9 +129,32 @@ class StudentController extends Controller
     public function destroy(User $student): RedirectResponse
     {
         abort_unless($student->isMahasiswa(), 404);
+        $this->cleanupStudentFiles([$student->id]);
         $student->delete();
 
         return back()->with('status', 'Akun mahasiswa dihapus.');
+    }
+
+    /** @param array<int, int> $userIds */
+    private function cleanupStudentFiles(array $userIds): void
+    {
+        if (empty($userIds)) {
+            return;
+        }
+        $avatars = User::whereIn('id', $userIds)->whereNotNull('avatar')->pluck('avatar')->filter()->all();
+        if ($avatars) {
+            Storage::disk('public')->delete($avatars);
+        }
+        $subs = \App\Models\Submission::whereIn('user_id', $userIds)->get(['file_path', 'file_path_2']);
+        $paths = [];
+        foreach ($subs as $sub) {
+            foreach ($sub->filePaths() as $p) {
+                $paths[] = $p;
+            }
+        }
+        if ($paths) {
+            Storage::disk('local')->delete($paths);
+        }
     }
 
     public function import(Request $request): RedirectResponse
@@ -142,17 +166,22 @@ class StudentController extends Controller
             return back()->with('error', 'Gagal membaca berkas CSV.');
         }
 
+        $existingEmails = User::pluck('email')->map(fn ($e) => strtolower((string) $e))->flip();
+        $existingNims = User::whereNotNull('nim_nip')->pluck('nim_nip')->filter()->flip();
+
         $created = 0;
         $skipped = 0;
         foreach ($rows as $index => $cols) {
             if ($index === 0 && stripos(implode(',', $cols), 'email') !== false) {
                 continue;
             }
-            $name = $cols[0] ?? '';
-            $email = strtolower($cols[1] ?? '');
-            $nim = $cols[2] ?? '';
+            $name = trim((string) ($cols[0] ?? ''));
+            $email = strtolower(trim((string) ($cols[1] ?? '')));
+            $nim = trim((string) ($cols[2] ?? ''));
 
-            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL) || User::where('email', $email)->exists()) {
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)
+                || $existingEmails->has($email)
+                || ($nim !== '' && $existingNims->has($nim))) {
                 $skipped++;
                 continue;
             }
@@ -164,6 +193,10 @@ class StudentController extends Controller
                 'role' => User::ROLE_MAHASISWA,
                 'password' => Hash::make($nim !== '' ? $nim : 'password'),
             ]);
+            $existingEmails->put($email, true);
+            if ($nim !== '') {
+                $existingNims->put($nim, true);
+            }
             $created++;
         }
 

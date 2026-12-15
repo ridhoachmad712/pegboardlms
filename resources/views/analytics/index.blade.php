@@ -8,15 +8,15 @@
 {{-- Stat summary --}}
 <div class="row row-cards mb-3">
     @foreach ([
-        ['Rata-rata', $summary['avg'], 'azure'],
-        ['Median', $summary['median'], 'blue'],
-        ['Tertinggi', $summary['max'], 'green'],
-        ['Terendah', $summary['min'], 'orange'],
-        ['Lulus (≥60)', $summary['pass'].' / '.$summary['count'], 'teal'],
+        ['Rata-rata', $summary['avg'], $summary['count'] > 0 ? \App\Support\Grades::scoreColor($summary['avg']) : 'secondary'],
+        ['Median', $summary['median'], $summary['count'] > 0 ? \App\Support\Grades::scoreColor($summary['median']) : 'secondary'],
+        ['Tertinggi', $summary['max'], $summary['count'] > 0 ? \App\Support\Grades::scoreColor($summary['max']) : 'secondary'],
+        ['Terendah', $summary['min'], $summary['count'] > 0 ? \App\Support\Grades::scoreColor($summary['min']) : 'secondary'],
+        ['Lulus (≥60)', $summary['pass'].' / '.$summary['count'], 'blue'],
     ] as [$label, $value, $color])
         <div class="col-6 col-md">
             <div class="card card-sm"><div class="card-body text-center">
-                <div class="h2 mb-0 text-{{ $color }}">{{ $value }}</div>
+                <div class="h2 mb-0 num {{ $color === 'blue' || $color === 'secondary' ? 'text-'.$color : 'score-text-'.$color }}">{{ $value }}</div>
                 <div class="text-secondary small">{{ $label }}</div>
             </div></div>
         </div>
@@ -66,7 +66,7 @@
                                 <span class="badge bg-red-lt rounded-pill">{{ $r['letter'] }}</span>
                             </div>
                             <div class="d-flex flex-wrap gap-2 mt-2 small">
-                                <span class="{{ $r['final'] < 60 ? 'text-red fw-bold' : 'text-secondary' }}">Nilai: {{ $r['final'] }}</span>
+                                <span class="score-text-{{ \App\Support\Grades::scoreColor($r['final']) }} fw-bold">Nilai: {{ $r['final'] }}</span>
                                 <span class="text-secondary">·</span>
                                 <span class="{{ ! is_null($r['attendance']) && $r['attendance'] < 75 ? 'text-red fw-bold' : 'text-secondary' }}">Hadir: {{ is_null($r['attendance']) ? '—' : $r['attendance'].'%' }}</span>
                             </div>
@@ -81,7 +81,7 @@
                             @foreach ($risk as $r)
                                 <tr>
                                     <td>{{ $r['student']->name }}<div class="small text-secondary">{{ $r['student']->nim_nip }}</div></td>
-                                    <td class="text-center {{ $r['final'] < 60 ? 'text-red fw-bold' : '' }}">{{ $r['final'] }}</td>
+                                    <td class="text-center score-text-{{ \App\Support\Grades::scoreColor($r['final']) }} fw-bold">{{ $r['final'] }}</td>
                                     <td class="text-center">{{ $r['letter'] }}</td>
                                     <td class="text-center {{ ! is_null($r['attendance']) && $r['attendance'] < 75 ? 'text-red fw-bold' : '' }}">{{ is_null($r['attendance']) ? '—' : $r['attendance'].'%' }}</td>
                                     <td>@foreach ($r['reasons'] as $reason)<span class="badge bg-red-lt rounded-pill me-1">{{ $reason }}</span>@endforeach</td>

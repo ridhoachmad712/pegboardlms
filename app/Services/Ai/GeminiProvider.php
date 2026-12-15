@@ -5,6 +5,7 @@ namespace App\Services\Ai;
 use App\Models\Setting;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class GeminiProvider implements AiProvider
@@ -93,17 +94,21 @@ class GeminiProvider implements AiProvider
                 $reqTimeout = max(8, min(22, (int) floor($left)));
 
                 try {
-                    $response = Http::withHeaders(['content-type' => 'application/json'])
+                    $response = Http::withHeaders([
+                        'content-type' => 'application/json',
+                        'x-goog-api-key' => $this->key,
+                    ])
                         ->connectTimeout(8)
                         ->timeout($reqTimeout)
-                        ->post($url.'?key='.urlencode($this->key), [
+                        ->post($url, [
                             'systemInstruction' => ['parts' => [['text' => $system]]],
                             'contents' => [['role' => 'user', 'parts' => $userParts]],
                             'generationConfig' => $this->buildGenerationConfig($model, $maxTokens),
                         ]);
-                } catch (ConnectionException) {
+                } catch (ConnectionException $e) {
                     $allRateLimited = false;
                     $lastError = 'Koneksi ke Gemini timeout ('.$model.').';
+                    Log::warning('Gemini connection timeout', ['model' => $model, 'error' => $e->getMessage()]);
                     if ($idx < count($candidates) - 1 && ($deadline - microtime(true)) >= 6.0) {
                         continue;
                     }
@@ -114,6 +119,7 @@ class GeminiProvider implements AiProvider
                     $status = $response->status();
                     $msg = $response->json('error.message') ?? $response->body();
                     $lastError = 'Gemini error ('.$status.'): '.$msg;
+                    Log::warning('Gemini API failure', ['model' => $model, 'status' => $status, 'message' => $msg]);
 
                     if ($status !== 429) {
                         $allRateLimited = false;

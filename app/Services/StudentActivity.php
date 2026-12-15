@@ -9,10 +9,15 @@ use Illuminate\Support\Collection;
 
 class StudentActivity
 {
-    /** Gabungkan tindakan akademik mahasiswa dan pembaruan yang belum dibaca. */
-    public function forStudent(User $user): array
+    /**
+     * Gabungkan tindakan akademik mahasiswa dan pembaruan yang belum dibaca.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Course>|null  $preloadedCourses
+     * @return array{actions: Collection, updates: Collection, total: int}
+     */
+    public function forStudent(User $user, ?Collection $preloadedCourses = null): array
     {
-        $courses = $user->enrolledCourses()
+        $courses = $preloadedCourses ?? $user->enrolledCourses()
             ->where('courses.status', 'active')
             ->get(['courses.id', 'courses.name']);
         $courseIds = $courses->pluck('id');
@@ -21,7 +26,14 @@ class StudentActivity
             return ['actions' => collect(), 'updates' => collect(), 'total' => 0];
         }
 
-        $submittedIds = $user->submissions()->pluck('assignment_id');
+        $assignmentIdsInCourses = Assignment::whereIn('course_id', $courseIds)
+            ->where('published', true)
+            ->pluck('id');
+
+        $submittedIds = $assignmentIdsInCourses->isEmpty()
+            ? collect()
+            : $user->submissions()->whereIn('assignment_id', $assignmentIdsInCourses)->pluck('assignment_id');
+
         $groupSubmittedIds = Assignment::whereIn('course_id', $courseIds)
             ->where('mode', Assignment::MODE_KELOMPOK)
             ->whereHas('groups', fn ($group) => $group
@@ -29,7 +41,12 @@ class StudentActivity
                 ->has('submission'))
             ->pluck('id');
 
-        $revisionLinks = $user->notifications()->unread()
+        $unreadNotifications = $user->notifications()->unread()
+            ->latest()
+            ->limit(25)
+            ->get();
+
+        $revisionLinks = $unreadNotifications
             ->where('type', 'revision')
             ->pluck('link')
             ->filter()
@@ -56,12 +73,20 @@ class StudentActivity
                 ];
             });
 
+        $todayStart = today()->toDateString();
+        $todayEnd = today()->endOfDay()->toDateTimeString();
+        $now = now();
         $meetings = Meeting::whereIn('course_id', $courseIds)
-            ->with(['course:id,name', 'tokens', 'attendances' => fn ($query) => $query->where('user_id', $user->id)])
-            ->where(function ($query) {
-                $query->whereDate('date', today())
-                    ->orWhere('attend_opens_at', '<=', now())
-                    ->orWhereHas('tokens', fn ($tokens) => $tokens->where('expires_at', '>', now()));
+            ->with([
+                'course:id,name',
+                'tokens' => fn ($q) => $q->where('expires_at', '>', $now),
+                'attendances' => fn ($query) => $query->where('user_id', $user->id),
+            ])
+            ->where(function ($query) use ($todayStart, $todayEnd, $now) {
+                $query->whereBetween('date', [$todayStart, $todayEnd])
+                    ->orWhere(fn ($q) => $q->where('attend_opens_at', '<=', $now)
+                        ->where(fn ($c) => $c->whereNull('attend_closes_at')->orWhere('attend_closes_at', '>=', $now)))
+                    ->orWhereHas('tokens', fn ($tokens) => $tokens->where('expires_at', '>', $now));
             })
             ->get()
             ->filter(fn (Meeting $meeting) => $meeting->attendanceOpen()
@@ -80,11 +105,10 @@ class StudentActivity
             ->sortBy(fn (array $item) => ($item['urgent'] ? '0' : '1').($item['at']?->format('YmdHi') ?? '999999999999'))
             ->values();
 
-        $updates = $user->notifications()->unread()
+        $updates = $unreadNotifications
             ->whereIn('type', ['grade', 'announcement', 'forum', 'revision'])
-            ->latest()
-            ->limit(20)
-            ->get()
+            ->take(20)
+            ->values()
             ->map(fn ($notification) => [
                 'id' => $notification->id,
                 'kind' => $notification->type,

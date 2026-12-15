@@ -114,6 +114,10 @@
                             @csrf
                             <button class="btn btn-sm w-100"><i class="ti ti-refresh me-1"></i>QR Baru</button>
                         </form>
+                        <form method="POST" action="{{ route('attendance.close', $meeting) }}">
+                            @csrf
+                            <button class="btn btn-sm btn-outline-danger"><i class="ti ti-lock me-1"></i>Tutup Sesi</button>
+                        </form>
                     </div>
                 @else
                     <x-empty-state icon="ti-qrcode" title="Belum ada sesi aktif" description="Mulai absensi untuk menampilkan QR yang dipindai mahasiswa." />

@@ -3,17 +3,13 @@
 @section('title', 'Pengumuman')
 
 @section('hero-actions')
-    @if (auth()->user()->isDosen())
+    @if (auth()->user()->isDosen() && ! $course->isCompleted())
         <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-announce"><i class="ti ti-plus me-1"></i>Buat Pengumuman</button>
     @endif
 @endsection
 
 @section('content')
 @include('courses._hero')
-
-@if (auth()->user()->isDosen())
-    <button class="btn btn-primary w-100 mb-3 d-md-none" data-bs-toggle="modal" data-bs-target="#modal-announce"><i class="ti ti-plus me-1"></i>Buat Pengumuman</button>
-@endif
 
 <div class="row justify-content-center">
     <div class="col-lg-8">
@@ -25,7 +21,7 @@
                         <div class="flex-fill min-w-0">
                             <div class="d-flex align-items-start gap-2">
                                 <h3 class="card-title mb-0 responsive-item-main responsive-item-title">{{ $a->title }}</h3>
-                                @if (auth()->user()->isDosen())
+                                @if (auth()->user()->isDosen() && ! $course->isCompleted())
                                     <form method="POST" action="{{ route('announcements.destroy', $a) }}" class="ms-auto" data-confirm="Hapus pengumuman?">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-ghost-danger" title="Hapus pengumuman" aria-label="Hapus pengumuman"><i class="ti ti-trash"></i></button>
@@ -43,7 +39,7 @@
             <div class="card"><div class="card-body">
                 <x-empty-state icon="ti-speakerphone" title="Belum ada pengumuman"
                     :description="auth()->user()->isDosen() ? 'Sampaikan informasi penting ke seluruh mahasiswa kelas.' : 'Dosen belum membuat pengumuman.'">
-                    @if (auth()->user()->isDosen())
+                    @if (auth()->user()->isDosen() && ! $course->isCompleted())
                         <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-announce"><i class="ti ti-plus me-1"></i>Buat Pengumuman</button>
                     @endif
                 </x-empty-state>
@@ -56,7 +52,7 @@
     </div>
 </div>
 
-@if (auth()->user()->isDosen())
+@if (auth()->user()->isDosen() && ! $course->isCompleted())
     <div class="modal modal-blur fade" id="modal-announce" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" method="POST" action="{{ route('announcements.store', $course) }}">
@@ -75,10 +71,13 @@
     @push('scripts')
     <script>
         // Buka modal otomatis bila datang dari pintasan "Buat Pengumuman" (?compose=1)
-        if (new URLSearchParams(location.search).has('compose') && window.bootstrap) {
-            var el = document.getElementById('modal-announce');
-            if (el) bootstrap.Modal.getOrCreateInstance(el).show();
-        }
+        document.addEventListener('DOMContentLoaded', function () {
+            var bs = window.bootstrap || (window.tabler && (window.tabler.bootstrap || window.tabler));
+            if (new URLSearchParams(location.search).has('compose') && bs && bs.Modal) {
+                var el = document.getElementById('modal-announce');
+                if (el) bs.Modal.getOrCreateInstance(el).show();
+            }
+        });
     </script>
     @endpush
 @endif

@@ -81,7 +81,7 @@
                             <th class="text-center">
                                 @if ($canEdit)
                                     <div class="dropdown">
-                                        <button type="button" class="btn btn-sm btn-outline-primary px-2 py-1" data-bs-toggle="dropdown" aria-expanded="false" title="P{{ $m->number }}: {{ $m->topic }}">
+                                        <button type="button" class="btn btn-sm btn-outline-primary px-2 py-1" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="P{{ $m->number }}: {{ $m->topic }}">
                                             P{{ $m->number }}
                                         </button>
                                         <div class="dropdown-menu dropdown-menu-end" style="min-width:13.5rem;">
@@ -201,9 +201,21 @@
             function setStatusMessage(msg, isErr) {
                 if (!stateEl) return;
                 stateEl.textContent = msg;
+                var ok = !isErr && msg.toLowerCase().indexOf('tersimpan') !== -1;
                 stateEl.classList.toggle('text-red', !!isErr);
-                stateEl.classList.toggle('text-green', !isErr && msg.indexOf('Tersimpan') !== -1);
-                stateEl.classList.toggle('text-secondary', !isErr && msg.indexOf('Tersimpan') === -1);
+                stateEl.classList.toggle('text-green', ok);
+                stateEl.classList.toggle('text-secondary', !isErr && !ok);
+            }
+
+            function parseJsonSafe(r, fallbackErr) {
+                return r.text().then(function (raw) {
+                    var d = null;
+                    try { d = raw ? JSON.parse(raw) : null; } catch (e) {}
+                    if (!r.ok || !d || !d.ok) {
+                        throw new Error((d && d.message) ? d.message : (fallbackErr + ' (HTTP ' + r.status + ')'));
+                    }
+                    return d;
+                });
             }
 
             table.addEventListener('click', function (e) {
@@ -238,7 +250,7 @@
                         status: next || null
                     })
                 })
-                .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.message || 'Gagal menyimpan'); return d; }); })
+                .then(function (r) { return parseJsonSafe(r, 'Gagal menyimpan'); })
                 .then(function (d) {
                     applyCell(btn, d.status || '');
                     syncSummary(d);
@@ -270,7 +282,7 @@
                         },
                         body: JSON.stringify({ status: status, scope: scope })
                     })
-                    .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.message || 'Gagal memperbarui kolom'); return d; }); })
+                    .then(function (r) { return parseJsonSafe(r, 'Gagal memperbarui kolom'); })
                     .then(function (d) {
                         var map = d.statuses || {};
                         table.querySelectorAll('.att-cell-btn[data-meeting-id="' + meetingId + '"]').forEach(function (cell) {

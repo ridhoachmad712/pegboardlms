@@ -24,7 +24,7 @@
 
 {{-- Mobile navigation (< 768px) --}}
 @if (! $insideHero || ! (auth()->user()->isMahasiswa() && ! request()->routeIs('courses.show')))
-    <div @class(['d-md-none', 'px-3 pb-3 pt-1 border-top' => $insideHero, 'mb-3' => ! $insideHero])>
+    <div @class(['d-md-none', 'px-3 pb-3 pt-1 border-top' => $insideHero, 'mb-3' => ! $insideHero, 'course-app-bar-sticky' => ! $insideHero && ! request()->routeIs('courses.show')])>
         @if (request()->routeIs('courses.show'))
             <div class="course-mobile-menu">
                 @foreach (array_slice($subnav, 1) as [$route, $icon, $label, $params, $patterns])

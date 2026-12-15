@@ -14,11 +14,18 @@ use Illuminate\Support\Collection;
 class GradingQueue
 {
     /** @return Collection<int, Submission> */
-    public static function for(Assignment $assignment): Collection
+    public static function for(Assignment $assignment, bool $lightweight = false): Collection
     {
-        $submissions = $assignment->submissions()
-            ->with($assignment->isGroup() ? ['student', 'group.members', 'rubricScores'] : ['student', 'rubricScores'])
-            ->get();
+        $query = $assignment->submissions();
+
+        if ($lightweight) {
+            $query->select(['id', 'assignment_id', 'user_id', 'assignment_group_id', 'score', 'status', 'submitted_at'])
+                ->with($assignment->isGroup() ? ['student:id,name,nim_nip', 'group.members'] : ['student:id,name,nim_nip']);
+        } else {
+            $query->with($assignment->isGroup() ? ['student', 'group.members', 'rubricScores'] : ['student', 'rubricScores']);
+        }
+
+        $submissions = $query->get();
 
         $sorted = $assignment->isGroup()
             ? $submissions->sortBy(fn (Submission $s) => mb_strtolower($s->group?->name ?? ''), SORT_NATURAL)

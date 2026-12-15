@@ -69,6 +69,11 @@ class Assignment extends Model
     protected static function booted(): void
     {
         static::deleting(function (Assignment $assignment) {
+            foreach ($assignment->submissions()->get() as $sub) {
+                if ($paths = array_values($sub->filePaths())) {
+                    Storage::disk('local')->delete($paths);
+                }
+            }
             $assignment->groups()->get()->each->delete();
             if ($assignment->instruction_file_path) {
                 Storage::disk('local')->delete($assignment->instruction_file_path);

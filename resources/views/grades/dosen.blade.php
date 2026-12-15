@@ -18,43 +18,6 @@
     </div>
 @endsection
 
-@push('scripts')
-<script>
-(function () {
-    var form = document.getElementById('grades-form');
-    if (!form) return;
-    var inputs = Array.from(form.querySelectorAll('.js-grade-input'));
-    if (!inputs.length) return;
-
-    var bar = document.createElement('div');
-    bar.id = 'grades-sticky-save';
-    bar.className = 'lms-sticky-save-bar d-none';
-    bar.innerHTML =
-        '<div class="small fw-semibold me-auto"><span id="grades-changed-count">0</span> nilai diubah dan belum disimpan</div>' +
-        '<button type="button" class="btn btn-sm" id="grades-reset-btn">Batal</button>' +
-        '<button type="submit" class="btn btn-sm btn-primary"><i class="ti ti-device-floppy me-1"></i>Simpan Nilai</button>';
-    form.appendChild(bar);
-
-    var countEl = bar.querySelector('#grades-changed-count');
-    function syncBar() {
-        var changed = inputs.filter(function (el) { return el.value !== (el.dataset.initial || ''); }).length;
-        countEl.textContent = changed;
-        bar.classList.toggle('d-none', changed === 0);
-    }
-
-    inputs.forEach(function (el) {
-        el.addEventListener('input', syncBar);
-        el.addEventListener('change', syncBar);
-    });
-
-    bar.querySelector('#grades-reset-btn').addEventListener('click', function () {
-        inputs.forEach(function (el) { el.value = el.dataset.initial || ''; });
-        syncBar();
-    });
-})();
-</script>
-@endpush
-
 @section('content')
 @include('courses._hero')
 
@@ -304,6 +267,7 @@
     bar.querySelector('#grades-reset-btn').addEventListener('click', function () {
         inputs.forEach(function (el) { el.value = el.dataset.initial || ''; });
         syncBar();
+        form.dispatchEvent(new Event('reset'));
     });
 })();
 </script>

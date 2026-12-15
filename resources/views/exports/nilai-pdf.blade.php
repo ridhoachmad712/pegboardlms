@@ -54,7 +54,7 @@
 
     <table class="sign">
         <tr><td></td><td>
-            Makassar, {{ now()->translatedFormat('d F Y') }}<br>Dosen Pengampu,<br><br><br><br>
+            {{ ! empty($institutionCity) ? $institutionCity.', ' : '' }}{{ now()->translatedFormat('d F Y') }}<br>Dosen Pengampu,<br><br><br><br>
             <strong>{{ $course->lecturer->name }}</strong><br>NIP. {{ $course->lecturer->nim_nip }}
         </td></tr>
     </table>

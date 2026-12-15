@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -52,9 +53,19 @@ class ProfileController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
 
-        $request->user()->update([
+        $user = $request->user();
+        $attrs = [
             'password' => Hash::make($validated['password']),
-        ]);
+            'remember_token' => Str::random(60),
+        ];
+        if ($user->isDosen()) {
+            $attrs['lecturer_session_version'] = $user->lecturer_session_version + 1;
+        }
+        $user->forceFill($attrs)->save();
+
+        if ($user->isDosen()) {
+            $request->session()->put('lecturer_session_version', $user->lecturer_session_version);
+        }
 
         return back()->with('status', 'Kata sandi berhasil diubah.');
     }

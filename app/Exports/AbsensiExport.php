@@ -35,6 +35,7 @@ class AbsensiExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSi
             $cols[] = 'P'.$m->number;
         }
         $cols[] = 'Hadir';
+        $cols[] = 'Jumlah';
         $cols[] = '%';
 
         return $cols;
@@ -43,14 +44,16 @@ class AbsensiExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSi
     public function array(): array
     {
         $rows = [];
+        $totalMeetings = $this->grid['total_meetings'] ?? $this->grid['meetings']->count();
         foreach ($this->grid['students'] as $s) {
-            $line = [$s->nim_nip, $s->name];
+            $line = [$this->safeCell($s->nim_nip), $this->safeCell($s->name)];
             foreach ($this->grid['meetings'] as $m) {
                 $status = $this->grid['matrix'][$s->id][$m->id] ?? null;
                 $line[] = $status ? (self::LETTER[$status] ?? '-') : '-';
             }
             $sum = $this->grid['summary'][$s->id];
             $line[] = $sum['hadir'].'/'.$sum['sessions'];
+            $line[] = ($sum['recorded'] ?? 0).'/'.$totalMeetings;
             $line[] = is_null($sum['percent']) ? '-' : $sum['percent'].'%';
             $rows[] = $line;
         }
@@ -58,12 +61,23 @@ class AbsensiExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSi
         return $rows;
     }
 
+    private function safeCell(?string $value): string
+    {
+        $str = (string) ($value ?? '');
+        if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$str;
+        }
+
+        return $str;
+    }
+
     public function styles(Worksheet $sheet): array
     {
-        $sheet->getStyle('1:1')->getFill()
+        $range = 'A1:'.$sheet->getHighestColumn().'1';
+        $sheet->getStyle($range)->getFill()
             ->setFillType(Fill::FILL_SOLID)
             ->getStartColor()->setRGB('206BC4');
-        $sheet->getStyle('1:1')->getFont()->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle($range)->getFont()->getColor()->setRGB('FFFFFF');
 
         return [1 => ['font' => ['bold' => true]]];
     }

@@ -8,13 +8,23 @@
     <?php $pendingEssayCount = ($hasEssay ?? false) ? $submissions->filter(fn ($s) => $s->submitted_at && is_null($s->score))->count() : 0; ?>
     <div class="d-flex align-items-center gap-2 flex-wrap">
         <a href="{{ route('quizzes.questions', $assignment) }}" class="btn btn-primary"><i class="ti ti-list-check me-1"></i>Kelola Soal</a>
-        @if (! $assignment->course->isCompleted() && $pendingEssayCount > 0 && ($aiEnabled ?? false))
-            <button type="button" class="btn"
-                    data-ai-bulk-url="{{ route('ai.quiz.gradeEssaysBulk', $assignment) }}"
-                    data-ai-bulk-total="{{ $pendingEssayCount }}"
-                    data-ai-bulk-confirm="Nilai otomatis jawaban esai untuk {{ $pendingEssayCount }} peserta secara bertahap menggunakan AI?">
-                <i class="ti ti-sparkles me-1 text-primary"></i>Nilai Esai AI ({{ $pendingEssayCount }})
-            </button>
+        @if (! $assignment->course->isCompleted() && ! \App\Support\Monitoring::active() && ($hasEssay ?? false))
+            @if (($aiEnabled ?? false) && $pendingEssayCount > 0)
+                <button type="button" class="btn"
+                        data-ai-bulk-url="{{ route('ai.quiz.gradeEssaysBulk', $assignment) }}"
+                        data-ai-bulk-total="{{ $pendingEssayCount }}"
+                        data-ai-bulk-confirm="Nilai otomatis jawaban esai untuk {{ $pendingEssayCount }} peserta secara bertahap menggunakan AI?">
+                    <i class="ti ti-sparkles me-1 text-primary"></i>Nilai Esai AI ({{ $pendingEssayCount }})
+                </button>
+            @elseif (! ($aiEnabled ?? false))
+                <span class="d-inline-block" data-bs-toggle="tooltip" title="Atur provider & API key terlebih dahulu di menu Admin → Integrasi AI">
+                    <button type="button" class="btn" disabled><i class="ti ti-sparkles me-1 text-secondary"></i>Nilai Esai AI</button>
+                </span>
+            @else
+                <span class="d-inline-block" data-bs-toggle="tooltip" title="Semua jawaban esai sudah dinilai atau belum ada yang dikumpulkan.">
+                    <button type="button" class="btn" disabled><i class="ti ti-sparkles me-1 text-secondary"></i>Nilai Esai AI (0)</button>
+                </span>
+            @endif
         @endif
         <div class="dropdown">
             <button class="btn btn-icon" type="button" data-bs-toggle="dropdown" aria-label="Opsi kuis lainnya">
@@ -40,18 +50,7 @@
 @section('content')
 @include('courses._subnav', ['course' => $assignment->course])
 
-<div id="ai-bulk-panel" class="card mb-3 d-none" aria-live="polite">
-    <div class="card-body">
-        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-            <span id="ai-bulk-spinner" class="spinner-border spinner-border-sm text-primary" role="status"></span>
-            <strong id="ai-bulk-title">Menilai esai kuis dengan AI…</strong>
-            <span id="ai-bulk-counter" class="badge bg-blue-lt num ms-auto">0 / 0</span>
-            <button type="button" id="ai-bulk-stop" class="btn btn-sm">Hentikan</button>
-        </div>
-        <div class="progress mb-2" style="height:6px"><div id="ai-bulk-bar" class="progress-bar bg-primary" style="width:0%"></div></div>
-        <div id="ai-bulk-detail" class="small text-secondary">Mempersiapkan antrean penilaian…</div>
-    </div>
-</div>
+@include('partials._ai-bulk-panel', ['title' => 'Menilai esai kuis dengan AI…'])
 <div class="row g-3">
     <div class="col-md-4">
         <div class="card"><div class="card-body">

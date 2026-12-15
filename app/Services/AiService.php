@@ -331,7 +331,8 @@ class AiService
             $blocks[] = $block;
         }
 
-        $raw = $this->provider->complete($system, implode("\n\n", $blocks), 2000);
+        $maxTokens = min(4000, max(1800, count($items) * 350));
+        $raw = $this->provider->complete($system, implode("\n\n", $blocks), $maxTokens);
         $data = $this->parseJsonObject($raw, 'Gagal mengurai JSON penilaian esai dari AI.');
         $rawItems = is_array($data['items'] ?? null) ? $data['items'] : $data;
 
@@ -340,7 +341,13 @@ class AiService
         foreach ($items as $item) {
             $aid = (int) $item['answer_id'];
             $entry = $rawItems[$aid] ?? $rawItems[(string) $aid] ?? null;
-            $rawScore = is_array($entry) ? ($entry['score'] ?? 0) : (is_numeric($entry) ? $entry : 0);
+            if (! is_array($entry) && ! is_numeric($entry)) {
+                throw new RuntimeException('Respons AI tidak lengkap — jawaban esai #'.$aid.' belum dinilai oleh AI. Silakan coba lagi atau nilai manual.');
+            }
+            $rawScore = is_array($entry) ? ($entry['score'] ?? null) : $entry;
+            if (! is_numeric($rawScore)) {
+                throw new RuntimeException('Skor AI untuk jawaban esai #'.$aid.' tidak valid.');
+            }
             $scores[$aid] = round(max(0.0, min((float) $rawScore, (float) $item['max_points'])), 2);
             $comments[$aid] = is_array($entry) ? trim((string) ($entry['comment'] ?? '')) : '';
         }

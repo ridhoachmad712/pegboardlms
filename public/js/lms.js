@@ -191,6 +191,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     var n = d.unread || 0;
                     badge.textContent = n > 9 ? '9+' : n;
                     badge.classList.toggle('d-none', n < 1);
+                    var mobileBadge = document.querySelector('.mobile-bottom-nav__badge');
+                    if (mobileBadge) {
+                        mobileBadge.textContent = n > 99 ? '99+' : n;
+                        mobileBadge.classList.toggle('d-none', n < 1);
+                    }
                 })
                 .catch(function () {});
         }
@@ -220,10 +225,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
         okBtn.addEventListener('click', function () {
             if (pending) {
-                pending.dataset.confirmed = '1';
-                setLoading(pending);
-                pending.submit();
-            } else if (typeof pendingAction === 'function') {
+                var targetForm = pending;
+                pending = null;
+                targetForm.dataset.confirmed = '1';
+                modal.hide();
+                if (typeof targetForm.requestSubmit === 'function') {
+                    targetForm.requestSubmit();
+                } else {
+                    setLoading(targetForm);
+                    targetForm.submit();
+                }
+                return;
+            }
+            if (typeof pendingAction === 'function') {
                 var fn = pendingAction;
                 pendingAction = null;
                 fn();
@@ -271,9 +285,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Menilai AI…';
-        if (panel) panel.classList.remove('d-none');
+        if (panel) {
+            panel.classList.remove('d-none');
+            var prevReload = panel.querySelector('#ai-bulk-reload');
+            if (prevReload) prevReload.remove();
+        }
         if (spinnerEl) spinnerEl.classList.remove('d-none');
         if (stopBtn) {
+            stopBtn.classList.remove('d-none');
             stopBtn.disabled = false;
             stopBtn.textContent = 'Hentikan';
             stopBtn.onclick = function () {
@@ -382,7 +401,17 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.disabled = false;
             btn.innerHTML = origHtml;
             if (graded > 0) {
-                setTimeout(function () { window.location.reload(); }, 1200);
+                if (completed && skipped === 0) {
+                    setTimeout(function () { window.location.reload(); }, 1200);
+                } else if (detailEl && detailEl.parentNode) {
+                    var reloadBtn = document.createElement('button');
+                    reloadBtn.type = 'button';
+                    reloadBtn.id = 'ai-bulk-reload';
+                    reloadBtn.className = 'btn btn-sm btn-primary mt-2';
+                    reloadBtn.textContent = 'Muat ulang halaman';
+                    reloadBtn.onclick = function () { window.location.reload(); };
+                    detailEl.parentNode.appendChild(reloadBtn);
+                }
             }
         }
 
@@ -424,7 +453,11 @@ document.addEventListener('DOMContentLoaded', function () {
         var dirty = false;
         form.addEventListener('input', function () { dirty = true; });
         form.addEventListener('change', function () { dirty = true; });
-        form.addEventListener('submit', function () { dirty = false; });
+        form.addEventListener('reset', function () { dirty = false; });
+        form.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            dirty = false;
+        });
         window.addEventListener('beforeunload', function (e) {
             if (dirty) { e.preventDefault(); e.returnValue = ''; }
         });
@@ -433,10 +466,41 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('form[data-autosave]').forEach(function (form) {
         var key = 'lms-draft:' + (form.getAttribute('data-autosave') || location.pathname);
         var fields = Array.from(form.querySelectorAll('textarea, input[type="text"], input[type="radio"], input[type="checkbox"], select')).filter(function (field) { return field.name; });
-        try { var saved = JSON.parse(localStorage.getItem(key) || '{}'); fields.forEach(function (field) { if ((field.type === 'radio' || field.type === 'checkbox') && saved[field.name] === field.value) field.checked = true; else if (!field.value && saved[field.name]) field.value = saved[field.name]; }); } catch (e) {}
-        function saveDraft() { var data = {}; fields.forEach(function (field) { if (field.type === 'radio' || field.type === 'checkbox') { if (field.checked) data[field.name] = field.value; } else data[field.name] = field.value; }); try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} }
-        fields.forEach(function (field) { field.addEventListener('input', saveDraft); });
-        form.addEventListener('submit', function () { try { localStorage.removeItem(key); } catch (e) {} });
+        try {
+            var saved = JSON.parse(localStorage.getItem(key) || '{}');
+            var restored = false;
+            fields.forEach(function (field) {
+                if ((field.type === 'radio' || field.type === 'checkbox') && saved[field.name] === field.value) {
+                    field.checked = true;
+                    restored = true;
+                } else if (!field.value && saved[field.name]) {
+                    field.value = saved[field.name];
+                    restored = true;
+                }
+            });
+            if (restored) {
+                form.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        } catch (e) {}
+        function saveDraft() {
+            var data = {};
+            fields.forEach(function (field) {
+                if (field.type === 'radio' || field.type === 'checkbox') {
+                    if (field.checked) data[field.name] = field.value;
+                } else {
+                    data[field.name] = field.value;
+                }
+            });
+            try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
+        }
+        fields.forEach(function (field) {
+            field.addEventListener('input', saveDraft);
+            field.addEventListener('change', saveDraft);
+        });
+        form.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            try { localStorage.removeItem(key); } catch (err) {}
+        });
     });
 
     // Sort tabel: <table class="table-sortable"> — klik <th> (kecuali .no-sort)
@@ -451,8 +515,14 @@ document.addEventListener('DOMContentLoaded', function () {
             var asc = th.dataset.sortAsc !== '1';
             th.dataset.sortAsc = asc ? '1' : '0';
             rows.sort(function (a, b) {
-                var x = (a.children[ci] ? a.children[ci].textContent : '').trim();
-                var y = (b.children[ci] ? b.children[ci].textContent : '').trim();
+                function cellText(cell) {
+                    if (!cell) return '';
+                    var inp = cell.querySelector('input, select');
+                    if (inp) return String(inp.value || inp.getAttribute('placeholder') || '').trim();
+                    return cell.textContent.trim();
+                }
+                var x = cellText(a.children[ci]);
+                var y = cellText(b.children[ci]);
                 var nx = parseFloat(x.replace(/[^0-9.\-]/g, '')), ny = parseFloat(y.replace(/[^0-9.\-]/g, ''));
                 if (!isNaN(nx) && !isNaN(ny) && x.replace(/[^0-9.\-]/g,'') !== '' && y.replace(/[^0-9.\-]/g,'') !== '') return asc ? nx - ny : ny - nx;
                 return asc ? x.localeCompare(y) : y.localeCompare(x);
@@ -460,6 +530,24 @@ document.addEventListener('DOMContentLoaded', function () {
             rows.forEach(function (r) { tbody.appendChild(r); });
         });
     });
+
+    // Modal preview berkas terpusat (#modal-preview)
+    var previewModal = document.getElementById('modal-preview');
+    if (previewModal) {
+        var previewFrame = document.getElementById('preview-frame');
+        var previewTitle = document.getElementById('preview-title');
+        var previewDl = document.getElementById('preview-download');
+        previewModal.addEventListener('show.bs.modal', function (e) {
+            var btn = e.relatedTarget;
+            if (!btn) return;
+            if (previewFrame) previewFrame.src = btn.getAttribute('data-preview-url') || '';
+            if (previewTitle) previewTitle.textContent = btn.getAttribute('data-preview-title') || 'Preview Berkas';
+            if (previewDl) previewDl.setAttribute('href', btn.getAttribute('data-download-url') || '#');
+        });
+        previewModal.addEventListener('hidden.bs.modal', function () {
+            if (previewFrame) previewFrame.src = '';
+        });
+    }
 
     // Sinkronkan tinggi header sticky agar card mata kuliah & menu menempel rapi tanpa celah/tumpang-tindih
     var topWrap = document.querySelector('.v3-topcard-wrap');
