@@ -72,7 +72,7 @@
         @foreach ($courses as $idx => $course)
             @php($tileColor = $v3Colors[$idx % count($v3Colors)])
             @php($tileTone = $v3Tones[$idx % count($v3Tones)])
-            @php($pct = min(100, (int) round($course->meetings_count / 16 * 100)))
+            @php($pct = min(100, (int) round($course->meetings_count / $course->targetMeetings() * 100)))
             <div class="col-12 col-md-6 col-xl-4">
                 <div class="card card-lift h-100 d-flex flex-column {{ $course->isCompleted() ? 'course-archived' : '' }}">
                     <div class="card-body flex-fill d-flex flex-column gap-3">
@@ -88,7 +88,7 @@
 
                         <div class="d-flex justify-content-between small text-secondary num">
                             <span><i class="ti ti-users me-1"></i>{{ $course->students_count }} Mahasiswa</span>
-                            <span>{{ $course->meetings_count }} / 16 Pertemuan</span>
+                            <span>{{ $course->meetings_count }} / {{ $course->targetMeetings() }} Pertemuan</span>
                         </div>
 
                         <div class="v3-mini-bar w-100"><span style="width:{{ $pct }}%;background:{{ $tileColor }};"></span></div>

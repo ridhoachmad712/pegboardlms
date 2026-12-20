@@ -160,7 +160,7 @@
                     @foreach ($activeCourses as $idx => $course)
                         @php($barColor = $v3Colors[$idx % count($v3Colors)])
                         @php($tileTone = $v3Tones[$idx % count($v3Tones)])
-                        @php($pct = min(100, (int) round($course->meetings_count / 16 * 100)))
+                        @php($pct = min(100, (int) round($course->meetings_count / $course->targetMeetings() * 100)))
                         <div class="list-group-item py-3">
                             <div class="d-flex align-items-center gap-3">
                                 <span class="v3-ico-circle v3-ico-tone-{{ $tileTone }}"><i class="ti ti-book"></i></span>
@@ -176,7 +176,7 @@
                                     </div>
                                 </div>
                                 <div class="text-end flex-shrink-0">
-                                    <div class="fw-bold small num">{{ $course->meetings_count }}/16</div>
+                                    <div class="fw-bold small num">{{ $course->meetings_count }}/{{ $course->targetMeetings() }}</div>
                                     <div class="v3-mini-bar mt-1"><span style="width:{{ $pct }}%;background:{{ $barColor }};"></span></div>
                                 </div>
                                 <div class="d-none d-sm-flex gap-1 flex-shrink-0">

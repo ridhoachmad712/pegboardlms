@@ -33,7 +33,7 @@
                value="{{ old('year', $course->year ?? \App\Models\Setting::get('academic_year', date('Y'))) }}" min="2000" max="2100" required>
         @error('year')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
-    <div class="col-12 mb-3">
+    <div class="col-md-6 mb-3">
         <label class="form-label required">Jenis Pertemuan Default</label>
         <select name="default_meeting_type" class="form-select @error('default_meeting_type') is-invalid @enderror">
             <?php $dmt = old('default_meeting_type', $course->default_meeting_type ?? 'tatap_muka'); ?>
@@ -42,6 +42,13 @@
         </select>
         <small class="form-hint">Dipakai otomatis saat menambah pertemuan baru. Tiap pertemuan tetap bisa diubah sendiri.</small>
         @error('default_meeting_type')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    </div>
+    <div class="col-md-6 mb-3">
+        <label class="form-label required" for="target_meetings">Jumlah Pertemuan Keseluruhan</label>
+        <input type="number" name="target_meetings" id="target_meetings" class="form-control @error('target_meetings') is-invalid @enderror"
+               value="{{ old('target_meetings', isset($course) ? $course->targetMeetings() : \App\Models\Course::DEFAULT_TARGET_MEETINGS) }}" min="1" max="64" required>
+        <small class="form-hint">Target total pertemuan untuk menyelesaikan kelas (default 16; bisa diubah mis. 8, 12, atau 14).</small>
+        @error('target_meetings')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 </div>
 

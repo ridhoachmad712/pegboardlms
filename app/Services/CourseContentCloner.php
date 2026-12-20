@@ -117,14 +117,15 @@ class CourseContentCloner
                 $publishAssignments,
                 &$copiedPaths,
             ) {
+                $maxMeetings = $targetCourse->targetMeetings();
                 $existingNumbers = $targetCourse->meetings()->pluck('number')->all();
-                if (count($existingNumbers) >= MeetingController::MAX_MEETINGS) {
+                if (count($existingNumbers) >= $maxMeetings) {
                     throw ValidationException::withMessages([
-                        'target_course_id' => 'Kelas tujuan sudah mencapai batas maksimal '.MeetingController::MAX_MEETINGS.' pertemuan.',
+                        'target_course_id' => 'Kelas tujuan sudah mencapai batas maksimal '.$maxMeetings.' pertemuan.',
                     ]);
                 }
 
-                $number = $this->pickNextMeetingNumber($source->number, $existingNumbers);
+                $number = $this->pickNextMeetingNumber($source->number, $existingNumbers, $maxMeetings);
 
                 $clone = $targetCourse->meetings()->create([
                     'number' => $number,
@@ -177,13 +178,13 @@ class CourseContentCloner
         }
     }
 
-    private function pickNextMeetingNumber(int $preferred, array $existingNumbers): int
+    private function pickNextMeetingNumber(int $preferred, array $existingNumbers, int $maxMeetings = MeetingController::MAX_MEETINGS): int
     {
         if (! in_array($preferred, $existingNumbers, true)) {
             return $preferred;
         }
 
-        for ($n = 1; $n <= MeetingController::MAX_MEETINGS; $n++) {
+        for ($n = 1; $n <= $maxMeetings; $n++) {
             if (! in_array($n, $existingNumbers, true)) {
                 return $n;
             }

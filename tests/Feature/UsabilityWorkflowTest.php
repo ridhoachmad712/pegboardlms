@@ -280,4 +280,79 @@ class UsabilityWorkflowTest extends TestCase
             ])
             ->assertSessionHasErrors('target_course_id');
     }
+
+    public function test_dosen_dapat_mengatur_jumlah_pertemuan_dan_menyelesaikan_kelas_sesuai_target(): void
+    {
+        $lecturer = User::factory()->activeLecturer()->create();
+        $student = User::factory()->create(['role' => User::ROLE_MAHASISWA]);
+
+        $this->actingAs($lecturer)->post(route('courses.store'), [
+            'name' => 'Manajemen Operasional',
+            'code' => 'MNO101',
+            'semester' => 'Ganjil',
+            'year' => 2026,
+            'default_meeting_type' => Meeting::TYPE_TATAP_MUKA,
+            'target_meetings' => 4,
+        ])->assertRedirect();
+
+        $course = Course::where('code', 'MNO101')->firstOrFail();
+        $this->assertSame(4, $course->targetMeetings());
+        $course->students()->attach($student->id, ['enrolled_at' => now()]);
+
+        $comp = $course->gradeComponents()->create([
+            'name' => 'Ujian',
+            'type' => 'uts',
+            'weight' => 100,
+        ]);
+        \App\Models\GradeScore::create([
+            'grade_component_id' => $comp->id,
+            'user_id' => $student->id,
+            'score' => 85,
+        ]);
+
+        // Generate 4 pertemuan sesuai target
+        $this->actingAs($lecturer)->post(route('meetings.generate', $course), [
+            'count' => 4,
+            'first_date' => '2026-09-01',
+            'interval_days' => 7,
+            'type' => Meeting::TYPE_TATAP_MUKA,
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $this->assertSame(4, $course->meetings()->count());
+
+        // Tambah pertemuan ke-5 ditolak karena sudah mencapai target 4
+        $this->actingAs($lecturer)->post(route('meetings.store', $course), [
+            'number' => 5,
+            'topic' => 'Ekstra',
+            'type' => Meeting::TYPE_TATAP_MUKA,
+        ])->assertSessionHas('error');
+
+        // Kelas dapat ditandai selesai dengan 4/4 pertemuan (tidak harus 16)
+        $this->actingAs($lecturer)->patch(route('courses.complete', $course))
+            ->assertRedirect()
+            ->assertSessionHas('status');
+        $this->assertTrue($course->fresh()->isCompleted());
+
+        // Buka kembali dan naikkan target menjadi 6 -> tidak bisa langsung diselesaikan
+        $this->actingAs($lecturer)->patch(route('courses.complete', $course))->assertRedirect();
+        $this->actingAs($lecturer)->put(route('courses.update', $course), [
+            'name' => 'Manajemen Operasional',
+            'code' => 'MNO101',
+            'semester' => 'Ganjil',
+            'year' => 2026,
+            'default_meeting_type' => Meeting::TYPE_TATAP_MUKA,
+            'target_meetings' => 6,
+        ])->assertRedirect();
+        $this->assertSame(6, $course->fresh()->targetMeetings());
+
+        $this->actingAs($lecturer)->get(route('courses.show', $course))
+            ->assertOk()
+            ->assertSee('4/6 pert.')
+            ->assertSee('4 / 6 pertemuan');
+
+        $this->actingAs($lecturer)->patch(route('courses.complete', $course))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertFalse($course->fresh()->isCompleted());
+    }
 }

@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['user_id', 'name', 'code', 'class_name', 'join_code', 'semester', 'year', 'description', 'status', 'default_meeting_type'])]
+#[Fillable(['user_id', 'name', 'code', 'class_name', 'join_code', 'semester', 'year', 'description', 'status', 'default_meeting_type', 'target_meetings'])]
 class Course extends Model
 {
     /** @use HasFactory<\Database\Factories\CourseFactory> */
@@ -23,8 +23,25 @@ class Course extends Model
     public const STATUS_ACTIVE = 'active';
     public const STATUS_COMPLETED = 'completed';
 
+    public const DEFAULT_TARGET_MEETINGS = 16;
+
     /** @deprecated pakai STATUS_COMPLETED */
     public const STATUS_ARCHIVED = self::STATUS_COMPLETED;
+
+    protected function casts(): array
+    {
+        return [
+            'target_meetings' => 'integer',
+        ];
+    }
+
+    /** Target jumlah pertemuan keseluruhan kelas (default 16 bila belum diatur). */
+    public function targetMeetings(): int
+    {
+        $value = (int) ($this->target_meetings ?? self::DEFAULT_TARGET_MEETINGS);
+
+        return max(1, $value > 0 ? $value : self::DEFAULT_TARGET_MEETINGS);
+    }
 
     /** Kode gabung unik (6 karakter, tanpa karakter ambigu). */
     public static function generateJoinCode(): string

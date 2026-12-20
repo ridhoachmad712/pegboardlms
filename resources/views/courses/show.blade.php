@@ -296,7 +296,7 @@
                         </div>
                     @endunless
                 @endif
-                @php($maxMeetings = \App\Http\Controllers\MeetingController::MAX_MEETINGS)
+                @php($maxMeetings = $course->targetMeetings())
                 @if (($isDosen && ! $course->isCompleted()) || $course->meetings->isNotEmpty())
                     <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
                         <span class="text-secondary small me-auto num">
@@ -661,7 +661,7 @@
                                         <div class="row">
                                             <div class="col-4 mb-3">
                                                 <label class="form-label required">Pertemuan ke-</label>
-                                                <input type="number" name="number" class="form-control" min="1" max="{{ \App\Http\Controllers\MeetingController::MAX_MEETINGS }}" value="{{ $meeting->number }}" required>
+                                                <input type="number" name="number" class="form-control" min="1" max="{{ $course->targetMeetings() }}" value="{{ $meeting->number }}" required>
                                             </div>
                                             <div class="col-8 mb-3">
                                                 <label class="form-label">Tanggal</label>
@@ -727,7 +727,7 @@
                     <div class="row">
                         <div class="col-4 mb-3">
                             <label class="form-label required">Pertemuan ke-</label>
-                            <input type="number" name="number" class="form-control" min="1" max="{{ \App\Http\Controllers\MeetingController::MAX_MEETINGS }}" value="{{ min($course->meetings->count() + 1, \App\Http\Controllers\MeetingController::MAX_MEETINGS) }}" required>
+                            <input type="number" name="number" class="form-control" min="1" max="{{ $course->targetMeetings() }}" value="{{ min($course->meetings->count() + 1, $course->targetMeetings()) }}" required>
                         </div>
                         <div class="col-8 mb-3">
                             <label class="form-label">Tanggal</label>
@@ -771,7 +771,7 @@
     </div>
 
     {{-- Buat banyak pertemuan sekaligus (mingguan) --}}
-    @php($maxMeetings = \App\Http\Controllers\MeetingController::MAX_MEETINGS)
+    @php($maxMeetings = $course->targetMeetings())
     <div class="modal modal-blur fade" id="modal-meeting-generate" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <form class="modal-content" method="POST" action="{{ route('meetings.generate', $course) }}" x-data="{ mtype: '{{ $course->default_meeting_type ?? 'tatap_muka' }}' }">

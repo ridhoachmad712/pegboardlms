@@ -246,11 +246,12 @@ class CourseController extends Controller
         return view('courses.students', compact('course', 'students', 'availableStudents'));
     }
 
-    /** Cek kesiapan kelas untuk ditandai selesai (16 pertemuan + semua dinilai). */
+    /** Cek kesiapan kelas untuk ditandai selesai (target pertemuan + semua dinilai). */
     private function completionReadiness(Course $course, GradeCalculator $calc): array
     {
         $meetingsCount = $course->meetings->count();
-        $enoughMeetings = $meetingsCount >= MeetingController::MAX_MEETINGS;
+        $targetMeetings = $course->targetMeetings();
+        $enoughMeetings = $meetingsCount >= $targetMeetings;
         $studentsCount = $course->students_count ?? $course->students()->count();
 
         if ($course->isCompleted() || ! $enoughMeetings) {
@@ -259,7 +260,7 @@ class CourseController extends Controller
 
             return [
                 'meetings' => $meetingsCount,
-                'max_meetings' => MeetingController::MAX_MEETINGS,
+                'max_meetings' => $targetMeetings,
                 'enough_meetings' => $enoughMeetings,
                 'all_graded' => false,
                 'weight_ok' => $weightOk,
@@ -286,7 +287,7 @@ class CourseController extends Controller
 
         return [
             'meetings' => $meetingsCount,
-            'max_meetings' => MeetingController::MAX_MEETINGS,
+            'max_meetings' => $targetMeetings,
             'enough_meetings' => $enoughMeetings,
             'all_graded' => $allGraded,
             'weight_ok' => $weightOk,
@@ -382,7 +383,7 @@ class CourseController extends Controller
             return back()->with('status', 'Kelas dibuka kembali — sekarang bisa diubah.');
         }
 
-        // Menandai selesai → gerbang ketat: 16 pertemuan + semua mahasiswa dinilai
+        // Menandai selesai → gerbang ketat: target pertemuan + semua mahasiswa dinilai
         $course->load('meetings');
         $r = $this->completionReadiness($course, $calc);
 
@@ -409,15 +410,22 @@ class CourseController extends Controller
 
     private function validateData(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:50'],
             'class_name' => ['nullable', 'string', 'max:100'],
             'semester' => ['required', 'in:Ganjil,Genap,Antara'],
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'default_meeting_type' => ['required', 'in:tatap_muka,mandiri'],
+            'target_meetings' => ['nullable', 'integer', 'min:1', 'max:64'],
             'description' => ['nullable', 'string'],
         ]);
+
+        if (! isset($data['target_meetings']) || $data['target_meetings'] === null) {
+            unset($data['target_meetings']);
+        }
+
+        return $data;
     }
 
     /** Dosen pemilik boleh akses; mahasiswa harus terdaftar. */

@@ -18,13 +18,14 @@ class MeetingController extends Controller
     public function store(Request $request, Course $course): RedirectResponse
     {
         $this->authorizeOwner($request, $course);
+        $maxMeetings = $course->targetMeetings();
 
-        if ($course->meetings()->count() >= self::MAX_MEETINGS) {
-            return back()->with('error', 'Maksimal '.self::MAX_MEETINGS.' pertemuan per kelas. Hapus salah satu pertemuan jika ingin menambah.');
+        if ($course->meetings()->count() >= $maxMeetings) {
+            return back()->with('error', 'Maksimal '.$maxMeetings.' pertemuan per kelas. Hapus salah satu pertemuan atau ubah jumlah pertemuan di Edit Kelas.');
         }
 
         $data = $request->validate([
-            'number' => ['required', 'integer', 'min:1', 'max:'.self::MAX_MEETINGS],
+            'number' => ['required', 'integer', 'min:1', 'max:'.$maxMeetings],
             'topic' => ['required', 'string', 'max:255'],
             'type' => ['required', 'in:tatap_muka,mandiri'],
             'location' => ['nullable', 'string', 'max:255'],
@@ -50,9 +51,10 @@ class MeetingController extends Controller
     public function generate(Request $request, Course $course): RedirectResponse
     {
         $this->authorizeOwner($request, $course);
+        $maxMeetings = $course->targetMeetings();
 
         $data = $request->validate([
-            'count' => ['required', 'integer', 'min:1', 'max:'.self::MAX_MEETINGS],
+            'count' => ['required', 'integer', 'min:1', 'max:'.$maxMeetings],
             'first_date' => ['required', 'date'],
             'interval_days' => ['required', 'integer', 'min:1', 'max:31'],
             'type' => ['required', 'in:tatap_muka,mandiri'],
@@ -103,9 +105,10 @@ class MeetingController extends Controller
     public function update(Request $request, Meeting $meeting): RedirectResponse
     {
         $this->authorizeOwner($request, $meeting->course);
+        $maxMeetings = $meeting->course->targetMeetings();
 
         $data = $request->validate([
-            'number' => ['required', 'integer', 'min:1', 'max:'.self::MAX_MEETINGS],
+            'number' => ['required', 'integer', 'min:1', 'max:'.$maxMeetings],
             'topic' => ['required', 'string', 'max:255'],
             'type' => ['required', 'in:tatap_muka,mandiri'],
             'location' => ['nullable', 'string', 'max:255'],

@@ -36,7 +36,7 @@
             <div @class(['text-secondary small mt-1 course-hero-meta', 'd-none' => auth()->user()->isMahasiswa()])>
                 {{ $course->code }}@if ($course->class_name) · {{ $course->class_name }}@endif · {{ $course->semester }} {{ $course->year }}
                 @unless (auth()->user()->isDosen()) · {{ $course->lecturer->name }} @endunless
-                · <span class="num">{{ $heroStudents }} mhs</span> · <span class="num">{{ $heroMeetings }}/16 pert.</span>
+                · <span class="num">{{ $heroStudents }} mhs</span> · <span class="num">{{ $heroMeetings }}/{{ $course->targetMeetings() }} pert.</span>
                 @if ($course->isCompleted()) · <span class="badge bg-green-lt rounded-pill">Selesai</span> @endif
             </div>
         </div>
