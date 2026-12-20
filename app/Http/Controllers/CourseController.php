@@ -272,11 +272,15 @@ class CourseController extends Controller
 
         $data = $calc->forCourse($course);
         $weightOk = $data['summary']['weight_total'] === 100 && $data['components']->isNotEmpty();
+        $activeComponentIds = $data['components']
+            ->filter(fn ($c) => (float) $c->weight > 0)
+            ->pluck('id')
+            ->all();
 
         $ungraded = 0;
         foreach ($data['rows'] as $row) {
-            foreach ($row['components'] as $value) {
-                if (is_null($value)) {
+            foreach ($activeComponentIds as $componentId) {
+                if (array_key_exists($componentId, $row['components']) && is_null($row['components'][$componentId])) {
                     $ungraded++;
                     break;
                 }

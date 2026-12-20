@@ -304,6 +304,12 @@ class UsabilityWorkflowTest extends TestCase
             'type' => 'uts',
             'weight' => 100,
         ]);
+        // Komponen sisa berbobot 0% tanpa nilai tidak boleh memblokir penyelesaian kelas
+        $course->gradeComponents()->create([
+            'name' => 'Partisipasi',
+            'type' => 'partisipasi',
+            'weight' => 0,
+        ]);
         \App\Models\GradeScore::create([
             'grade_component_id' => $comp->id,
             'user_id' => $student->id,
